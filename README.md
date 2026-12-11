@@ -24,11 +24,12 @@
 ## ติดตั้งครั้งแรก
 
 1. **สร้างโปรเจค Apps Script** ที่ script.google.com แล้วคัดลอกไฟล์ใน `apps-script/` ทั้งหมดเข้าไป (รวม `appsscript.json` โดยเปิด "Show appsscript.json" ในการตั้งค่าโปรเจค) หรือใช้ clasp: คัดลอก `.clasp.json.example` เป็น `.clasp.json` ใส่ Script ID แล้วรัน `clasp push`
-2. เลือกฟังก์ชัน **`setupSystem`** กด Run แล้วอนุญาตสิทธิ์ ระบบจะสร้างไฟล์ Sheets, โฟลเดอร์รูปใน Drive, หน่วยงานแรก และผู้ดูแลระบบ ดู **PIN เริ่มต้น** ได้ที่ Execution log (แสดงครั้งเดียว ไม่ถูกเก็บที่ใด)
-3. **Deploy → New deployment → Web app** ตั้ง Execute as: *Me* และ Who has access: *Anyone* คัดลอก URL ที่ลงท้ายด้วย `/exec`
-4. แก้ `docs/config.js` ใส่ URL นั้นที่ `API_URL` แล้ว commit
-5. เปิด GitHub Pages: Settings → Pages → Source: *Deploy from a branch* → branch `main` โฟลเดอร์ `/docs`
-6. เปิดเว็บ ใส่ PIN เริ่มต้น แล้วไปที่ **พนักงาน** เปลี่ยน PIN ผู้ดูแลทันที
+2. (ถ้ามีไฟล์ Sheets และโฟลเดอร์ Drive อยู่แล้วและอยากใช้ของเดิม) สร้างไฟล์ `Local` ใน Apps Script ตามตัวอย่าง `apps-script/Local.gs.example` ใส่รหัสไฟล์ของคุณ ต้องสร้างโปรเจค Apps Script ด้วยบัญชีเดียวกับเจ้าของไฟล์ทั้งสอง
+3. เลือกฟังก์ชัน **`setupSystem`** กด Run แล้วอนุญาตสิทธิ์ ระบบจะสร้างไฟล์ Sheets, โฟลเดอร์รูปใน Drive, หน่วยงานแรก และผู้ดูแลระบบ ดู **PIN เริ่มต้น** ได้ที่ Execution log (แสดงครั้งเดียว ไม่ถูกเก็บที่ใด)
+4. **Deploy → New deployment → Web app** ตั้ง Execute as: *Me* และ Who has access: *Anyone* คัดลอก URL ที่ลงท้ายด้วย `/exec`
+5. แก้ `docs/config.js` ใส่ URL นั้นที่ `API_URL` แล้ว commit
+6. เปิด GitHub Pages: Settings → Pages → Source: *Deploy from a branch* → branch `main` โฟลเดอร์ `/docs`
+7. เปิดเว็บ ใส่ PIN เริ่มต้น แล้วไปที่ **พนักงาน** เปลี่ยน PIN ผู้ดูแลทันที
 
 ลืม PIN ผู้ดูแล: รันฟังก์ชัน `resetAdminPin` ใน Apps Script แล้วดู PIN ใหม่ใน log
 

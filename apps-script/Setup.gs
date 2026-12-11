@@ -6,8 +6,10 @@
  */
 function setupSystem() {
   var props = PropertiesService.getScriptProperties();
-  var id = props.getProperty('SHEET_ID');
+  // ใช้ไฟล์/โฟลเดอร์ที่มีอยู่แล้วได้: ใส่ค่าในไฟล์ Local.gs (ดู Local.gs.example) ถ้าไม่ใส่ ระบบจะสร้างใหม่ให้
+  var id = props.getProperty('SHEET_ID') || (typeof PRESET_SHEET_ID !== 'undefined' ? PRESET_SHEET_ID : '');
   var created = false;
+  if (id && !props.getProperty('SHEET_ID')) props.setProperty('SHEET_ID', id);
   if (!id) {
     var ss = SpreadsheetApp.create('POS gmBP - ข้อมูลระบบ');
     id = ss.getId();
@@ -19,7 +21,8 @@ function setupSystem() {
 
   var settings = getSettings_();
   if (!settings.image_folder_id) {
-    var folder = DriveApp.createFolder('POS gmBP - รูปสินค้า');
+    var presetFolder = typeof PRESET_IMAGE_FOLDER_ID !== 'undefined' ? PRESET_IMAGE_FOLDER_ID : '';
+    var folder = presetFolder ? DriveApp.getFolderById(presetFolder) : DriveApp.createFolder('POS gmBP - รูปสินค้า');
     appendRow_('Settings', { key: 'image_folder_id', value: folder.getId(), updated_at: nowIso_() });
   }
   if (!settings.school_name) appendRow_('Settings', { key: 'school_name', value: 'โรงเรียนตัวอย่าง', updated_at: nowIso_() });

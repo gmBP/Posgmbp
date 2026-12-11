@@ -53,7 +53,7 @@ function createEnv() {
     DriveApp: {
       Access: { ANYONE_WITH_LINK: 1 }, Permission: { VIEW: 1 },
       createFolder: n => ({ getId: () => 'FOLDER1', name: n }),
-      getFolderById: id => ({ createFile: blob => { const f = { id: 'FILE' + (drive.files.length + 1), blob, getId() { return this.id; }, setSharing() {} }; drive.files.push(f); return f; } })
+      getFolderById: id => ({ getId: () => id, createFile: blob => { const f = { id: 'FILE' + (drive.files.length + 1), blob, getId() { return this.id; }, setSharing() {} }; drive.files.push(f); return f; } })
     },
     ContentService: { MimeType: { JSON: 'json' }, createTextOutput: t => ({ text: t, setMimeType() { return this; } }) }
   };

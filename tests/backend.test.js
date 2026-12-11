@@ -185,3 +185,12 @@ test('ข้อมูลแปลก (ชื่อมี HTML/สูตร) ถ�
   assert.equal(r.ok, true);
   assert.equal(env.call('product.list', { shop_id: shop }, env.token).data[0].name, '<img src=x onerror=alert(1)>');
 });
+
+test('setup ใช้ไฟล์ Sheets และโฟลเดอร์ที่มีอยู่แล้ว (PRESET) แทนการสร้างใหม่', () => {
+  const env = createEnv();
+  env.run("var PRESET_SHEET_ID = 'EXISTING_SHEET'; var PRESET_IMAGE_FOLDER_ID = 'EXISTING_FOLDER';");
+  env.run('setupSystem()');
+  assert.equal(env.props.SHEET_ID, 'EXISTING_SHEET');
+  const folder = env.sheets.Settings.data.find(r => r[0] === 'image_folder_id');
+  assert.equal(folder[1], 'EXISTING_FOLDER');
+});
