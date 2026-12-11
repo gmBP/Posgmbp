@@ -1,0 +1,91 @@
+/** POS gmBP - Customers.gs : ลูกค้า (นักเรียน/ครู) ใช้ร่วมทั้งโรงเรียน ไม่แยกหน่วยงาน */
+
+function balanceMap_() {
+  var m = {};
+  readAll_('CustomerLedger').forEach(function (r) { m[r.customer_id] = Math.round(((m[r.customer_id] || 0) + r.amount) * 100) / 100; });
+  return m;
+}
+
+function customerView_(c, bal) {
+  return { id: c.id, code: c.code, name: c.name, type: c.type, group_name: c.group_name, active: c.active, balance: bal[c.id] || 0 };
+}
+
+function customerList_(user, d) {
+  d = d || {};
+  var q = String(d.q || '').trim().toLowerCase(), bal = balanceMap_();
+  return readAll_('Customers').filter(function (c) {
+    if (!d.include_inactive && !c.active) return false;
+    if (d.type && c.type !== d.type) return false;
+    return !q || c.name.toLowerCase().indexOf(q) >= 0 || c.code.toLowerCase().indexOf(q) >= 0 || c.group_name.toLowerCase().indexOf(q) >= 0;
+  }).map(function (c) { return customerView_(c, bal); })
+    .sort(function (a, b) { return a.name < b.name ? -1 : a.name > b.name ? 1 : 0; });
+}
+
+/** ค้นด้วยรหัสบัตร (สแกน) */
+function customerByCode_(user, d) {
+  var code = String(d && d.code || '').trim();
+  if (!code) throw ApiError_('BAD_REQUEST', 'ไม่มีรหัสบัตร');
+  var c = readAll_('Customers').filter(function (x) { return x.code === code && x.active; })[0];
+  if (!c) throw ApiError_('NOT_FOUND', 'ไม่พบรหัส ' + code);
+  return customerView_(c, balanceMap_());
+}
+
+function normalizeCustomer_(d) {
+  var name = String(d.name || '').trim();
+  var code = String(d.code || '').trim();
+  if (!name) throw ApiError_('BAD_REQUEST', 'กรุณากรอกชื่อ');
+  if (!code) throw ApiError_('BAD_REQUEST', 'กรุณากรอกรหัส (รหัสบัตรหรือรหัสประจำตัว)');
+  var type = String(d.type || '').trim().toLowerCase();
+  if (type === 'นักเรียน') type = 'student';
+  if (type === 'ครู') type = 'teacher';
+  if (CUSTOMER_TYPES.indexOf(type) < 0) throw ApiError_('BAD_REQUEST', 'ประเภทต้องเป็น นักเรียน หรือ ครู');
+  return { name: name, code: code, type: type, group_name: String(d.group_name || '').trim() };
+}
+
+function customerSave_(user, d) {
+  d = d || {};
+  var n = normalizeCustomer_(d);
+  var all = readAll_('Customers');
+  var existing = d.id ? all.filter(function (c) { return c.id === d.id; })[0] : null;
+  if (d.id && !existing) throw ApiError_('NOT_FOUND', 'ไม่พบรายชื่อ');
+  var dup = all.filter(function (c) { return c.code === n.code && (!existing || c.id !== existing.id); })[0];
+  if (dup) throw ApiError_('DUPLICATE', 'รหัสนี้ใช้กับ "' + dup.name + '" แล้ว');
+  var rec = existing || { id: newId_('cus'), created_at: nowIso_(), created_by: user.id, active: true };
+  for (var k in n) rec[k] = n[k];
+  if (existing && d.active !== undefined) rec.active = !!d.active;
+  if (existing) updateRow_('Customers', rec); else appendRow_('Customers', rec);
+  audit_(user, existing ? 'customer.update' : 'customer.create', rec.id, { name: rec.name });
+  return customerView_(rec, balanceMap_());
+}
+
+/** rows: [{code,name,type,group_name}] ตรวจทุกแถวก่อน มีผิดแถวเดียวไม่บันทึกเลย; รหัสที่มีอยู่แล้ว = อัปเดต */
+function customerImport_(user, d) {
+  d = d || {};
+  var rows = d.rows;
+  if (!Array.isArray(rows) || !rows.length) throw ApiError_('BAD_REQUEST', 'ไม่มีข้อมูลให้นำเข้า');
+  if (rows.length > LIMITS.MAX_IMPORT_ROWS) throw ApiError_('TOO_LARGE', 'นำเข้าได้ครั้งละไม่เกิน ' + LIMITS.MAX_IMPORT_ROWS + ' แถว');
+  var errors = [], seen = {}, clean = [];
+  rows.forEach(function (r, i) {
+    var line = i + 2;
+    try {
+      var n = normalizeCustomer_(r);
+      if (seen[n.code]) throw ApiError_('DUPLICATE', 'รหัสซ้ำกับแถว ' + seen[n.code]);
+      seen[n.code] = line; clean.push(n);
+    } catch (e) {
+      if (!e.isApiError) throw e;
+      errors.push({ line: line, message: e.message });
+    }
+  });
+  if (errors.length) throw withDetail_(ApiError_('IMPORT_INVALID', 'พบข้อมูลผิด ' + errors.length + ' แถว ไม่มีการบันทึก'), { errors: errors });
+  var byCode = {}; readAll_('Customers').forEach(function (c) { byCode[c.code] = c; });
+  var create = 0, update = 0, toAdd = [], now = nowIso_();
+  clean.forEach(function (n) {
+    var ex = byCode[n.code];
+    if (ex) { update++; if (!d.dry_run) { ex.name = n.name; ex.type = n.type; ex.group_name = n.group_name; updateRow_('Customers', ex); } }
+    else { create++; toAdd.push({ id: newId_('cus'), code: n.code, name: n.name, type: n.type, group_name: n.group_name, active: true, created_at: now, created_by: user.id }); }
+  });
+  if (d.dry_run) return { dry_run: true, create: create, update: update };
+  appendRows_('Customers', toAdd);
+  audit_(user, 'customer.import', '', { create: create, update: update });
+  return { dry_run: false, create: create, update: update };
+}

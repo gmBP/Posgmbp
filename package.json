@@ -4,7 +4,7 @@
   "private": true,
   "description": "POS ร้านค้าโรงเรียน (Apps Script + Google Sheets + GitHub Pages)",
   "scripts": {
-    "test": "node --test tests/backend.test.js tests/csv.test.js",
+    "test": "node --test tests/backend.test.js tests/csv.test.js tests/sales.test.js",
     "test:e2e": "node tests/e2e.js"
   }
 }

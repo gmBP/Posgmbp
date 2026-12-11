@@ -30,3 +30,11 @@ test('toProducts: ขาดคอลัมน์จำเป็นแจ้ง�
   assert.match(r.error, /บาร์โค้ด/);
   assert.equal(toProducts([]).error, 'ไฟล์ว่าง');
 });
+
+test('toCustomers: แม่แบบอ่านได้ และขาดคอลัมน์แจ้งชัด', () => {
+  const { toCustomers, CUST_TEMPLATE } = require('../docs/csv.js');
+  const r = toCustomers(parseCsv(CUST_TEMPLATE));
+  assert.equal(r.error, null);
+  assert.deepEqual(r.items[1], { code: 'T0001', name: 'ครูตัวอย่าง รักเรียน', type: 'ครู', group_name: 'กลุ่มสาระภาษาไทย' });
+  assert.match(toCustomers(parseCsv('รหัส,ชื่อ\n1,ก')).error, /ประเภท/);
+});

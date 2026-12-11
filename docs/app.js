@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   var $app = document.getElementById('app');
-  var S = { user: null, shops: [], shopId: '', settings: {}, view: 'products', cats: [], products: [], q: '', cat: '', showOff: false, users: [], allShops: [] };
+  var S = { user: null, shops: [], shopId: '', settings: {}, view: 'sale', cats: [], products: [], q: '', cat: '', showOff: false, users: [], allShops: [] };
 
   // ---------- ตัวช่วย ----------
   function esc(s) { return String(s === undefined || s === null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -46,7 +46,7 @@
     busy = true; $('#lerr').textContent = 'กำลังตรวจสอบ...';
     api('login', { pin: pin }).then(function (r) {
       PosApi.setToken(r.token); S.user = r.user; S.shops = r.shops; S.settings = r.settings;
-      S.shopId = (r.shops[0] || {}).id || ''; S.view = 'products'; pin = '';
+      S.shopId = (r.shops[0] || {}).id || ''; S.view = 'sale'; pin = '';
       return loadShopData();
     }).then(function () { busy = false; render(); }, function (e) {
       busy = false; pin = ''; drawDots(); var el = $('#lerr'); if (el) el.textContent = e.message;
@@ -65,8 +65,11 @@
   // ---------- โครงหน้า ----------
   function render() {
     if (!S.user) return renderLogin();
-    var tabs = [['products', 'สินค้า']];
+    var tabs = [['sale', 'ขาย'], ['products', 'สินค้า']];
+    if (isManager()) tabs.push(['customers', 'ลูกค้า']);
+    tabs.push(['sales', 'ยอดขาย']);
     if (isAdmin()) tabs.push(['users', 'พนักงาน'], ['settings', 'ตั้งค่า']);
+    if (!tabs.some(function (t) { return t[0] === S.view; })) S.view = 'sale';
     $app.innerHTML = '<div class="hdr"><h1>' + esc(S.settings.school_name || 'POS gmBP') + '<br><small>' + esc(S.user.name) + ' · ' + roleName(S.user.role) + '</small></h1>' +
       (S.shops.length > 1 ? '<select id="shopSel" aria-label="หน่วยงาน">' + S.shops.map(function (s) { return '<option value="' + esc(s.id) + '"' + (s.id === S.shopId ? ' selected' : '') + '>' + esc(s.name) + '</option>'; }).join('') + '</select>' :
         '<small>' + esc((S.shops[0] || {}).name || '') + '</small>') +
@@ -78,7 +81,8 @@
     $app.querySelectorAll('.nav button').forEach(function (b) { b.onclick = function () { S.view = b.dataset.v; render(); }; });
     if (S.view === 'products') renderProducts();
     else if (S.view === 'users') renderUsers();
-    else renderSettings();
+    else if (S.view === 'settings') renderSettings();
+    else if (window.PosViews && PosViews[S.view]) PosViews[S.view]();
   }
 
   function catName(id) { var c = S.cats.filter(function (x) { return x.id === id; })[0]; return c ? c.name : ''; }
@@ -308,6 +312,9 @@
           function (e) { b.disabled = false; $('#cerr', m).textContent = e.message; });
     };
   }
+
+  window.PosUI = { S: S, esc: esc, $: $, baht: baht, toast: toast, modal: modal, api: api, fail: fail, isManager: isManager, isAdmin: isAdmin,
+    loadShopData: loadShopData, render: render, catName: catName };
 
   // ---------- เริ่มต้น ----------
   function boot() {

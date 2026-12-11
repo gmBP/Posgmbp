@@ -20,6 +20,7 @@ function makeSheet(name) {
   sh.getLastRow = () => sh.data.length;
   sh.getMaxRows = () => 1000;
   sh.setFrozenRows = n => { sh.frozen = n; };
+  sh.deleteRow = r => { sh.data.splice(r - 1, 1); };
   return sh;
 }
 
@@ -47,7 +48,7 @@ function createEnv() {
       getUuid: () => crypto.randomUUID(),
       base64Decode: s => Array.from(Buffer.from(s, 'base64')),
       newBlob: (bytes, mime, name) => ({ bytes, mime, name }),
-      formatDate: d => d.toISOString()
+      formatDate: () => { const d = new Date(Date.now() + 7 * 3600e3 + (state.clockSkew || 0)); return d.toISOString().slice(0, 19) + '+07:00'; }
     },
     DriveApp: {
       Access: { ANYONE_WITH_LINK: 1 }, Permission: { VIEW: 1 },
@@ -58,7 +59,7 @@ function createEnv() {
   };
   vm.createContext(sandbox);
   const dir = path.join(__dirname, '..', 'apps-script');
-  for (const f of ['Config', 'Db', 'Auth', 'Users', 'Products', 'Api', 'Setup']) {
+  for (const f of ['Config', 'Db', 'Auth', 'Users', 'Products', 'Customers', 'Sales', 'Api', 'Setup']) {
     vm.runInContext(fs.readFileSync(path.join(dir, f + '.gs'), 'utf8'), sandbox, { filename: f + '.gs' });
   }
   // ส่งผ่าน JSON เหมือนจริง (ผลลัพธ์จาก vm เป็นคนละ realm กับเทสต์)

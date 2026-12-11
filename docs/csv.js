@@ -76,6 +76,29 @@
     '8851234567890,สมุดปกอ่อน 80 แผ่น,เครื่องเขียน,เล่ม,8,12,12,10,50\n' +
     '8859876543210,ดินสอ 2B,เครื่องเขียน,แท่ง,3,5,5,20,100\n';
 
-  var api = { parseCsv: parseCsv, toProducts: toProducts, mapHeader: mapHeader, TEMPLATE: TEMPLATE };
+  var CUST_ALIASES = {
+    code: ['code', 'รหัส', 'รหัสบัตร', 'รหัสประจำตัว', 'เลขประจำตัว'],
+    name: ['name', 'ชื่อ', 'ชื่อ-สกุล', 'ชื่อสกุล'],
+    type: ['type', 'ประเภท'],
+    group_name: ['group_name', 'group', 'ชั้น', 'ห้อง', 'ชั้น/ห้อง', 'ฝ่าย', 'กลุ่มสาระ', 'หน่วยงาน']
+  };
+
+  function toCustomers(rows) {
+    if (!rows.length) return { items: [], error: 'ไฟล์ว่าง' };
+    var idx = {};
+    rows[0].forEach(function (h, i) {
+      var n = norm(h);
+      for (var f in CUST_ALIASES) if (idx[f] === undefined && CUST_ALIASES[f].some(function (a) { return norm(a) === n; })) idx[f] = i;
+    });
+    var missing = ['code', 'name', 'type'].filter(function (f) { return idx[f] === undefined; });
+    if (missing.length) return { items: [], error: 'ไม่พบคอลัมน์ที่จำเป็น: ' + missing.map(function (f) { return CUST_ALIASES[f][1]; }).join(', ') };
+    return { items: rows.slice(1).map(function (r) {
+      var o = {}; for (var f in idx) o[f] = String(r[idx[f]] === undefined ? '' : r[idx[f]]).trim(); return o;
+    }), error: null };
+  }
+
+  var CUST_TEMPLATE = '\uFEFFรหัส,ชื่อ,ประเภท,ชั้น/ห้อง\n' + 'S0001,เด็กชายตัวอย่าง ใจดี,นักเรียน,ป.6/1\n' + 'T0001,ครูตัวอย่าง รักเรียน,ครู,กลุ่มสาระภาษาไทย\n';
+
+  var api = { parseCsv: parseCsv, toCustomers: toCustomers, CUST_TEMPLATE: CUST_TEMPLATE, toProducts: toProducts, mapHeader: mapHeader, TEMPLATE: TEMPLATE };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.PosCsv = api;
 })(typeof window !== 'undefined' ? window : this);
