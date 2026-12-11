@@ -1,0 +1,73 @@
+/** POS gmBP - Api.gs : จุดรับคำขอ (Web App) */
+
+var ADMIN = ['admin'];
+var STAFF_ALL = ['admin', 'manager', 'cashier'];
+var MANAGERS = ['admin', 'manager'];
+
+/**
+ * ตารางคำสั่ง: roles = บทบาทที่ใช้ได้, write = true จะล็อกทีละคำขอ (LockService)
+ * public = true ไม่ต้องล็อกอิน
+ */
+var ACTIONS = {
+  'login':           { public: true, fn: function (u, d) { return login_(d); } },
+  'logout':          { public: true, fn: function (u, d, req) { return logout_(req.token); } },
+  'me':              { roles: STAFF_ALL, fn: function (u) { return { user: publicUser_(u), shops: shopsFor_(u), settings: publicSettings_() }; } },
+  'product.list':    { roles: STAFF_ALL, fn: productList_ },
+  'product.byBarcode': { roles: STAFF_ALL, fn: productByBarcode_ },
+  'product.save':    { roles: MANAGERS, write: true, fn: productSave_ },
+  'product.setActive': { roles: MANAGERS, write: true, fn: productSetActive_ },
+  'product.image':   { roles: MANAGERS, write: true, fn: productImage_ },
+  'product.import':  { roles: MANAGERS, write: true, fn: productImport_ },
+  'category.list':   { roles: STAFF_ALL, fn: categoryList_ },
+  'category.save':   { roles: MANAGERS, write: true, fn: categorySave_ },
+  'shop.list':       { roles: STAFF_ALL, fn: shopList_ },
+  'shop.save':       { roles: ADMIN, write: true, fn: shopSave_ },
+  'user.list':       { roles: ADMIN, fn: userList_ },
+  'user.save':       { roles: ADMIN, write: true, fn: userSave_ },
+  'settings.save':   { roles: ADMIN, write: true, fn: settingsSave_ }
+};
+
+function json_(obj) {
+  return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
+}
+
+function doGet() {
+  return json_({ ok: true, service: 'POS gmBP', version: APP_VERSION });
+}
+
+/** รับคำขอเป็น JSON: { action, token, data } */
+function doPost(e) {
+  return json_(handle_(e && e.postData && e.postData.contents));
+}
+
+function handle_(body) {
+  var locked = false, lock = null;
+  try {
+    var req;
+    try { req = JSON.parse(body || ''); } catch (err) { throw ApiError_('BAD_REQUEST', 'รูปแบบคำขอไม่ถูกต้อง'); }
+    var def = ACTIONS[req && req.action];
+    if (!def) throw ApiError_('UNKNOWN_ACTION', 'ไม่รู้จักคำสั่ง');
+    if (def.public) return { ok: true, data: def.fn(null, req.data, req) };
+
+    var user = authenticate_(req.token);
+    requireRole_(user, def.roles);
+    if (def.write) {
+      lock = LockService.getScriptLock();
+      lock.waitLock(20000);
+      locked = true;
+    }
+    return { ok: true, data: def.fn(user, req.data) };
+  } catch (err) {
+    if (err && err.isApiError) {
+      var out = { ok: false, error: { code: err.code, message: err.message } };
+      if (err.detail) out.error.detail = err.detail;
+      return out;
+    }
+    console.error(err && err.stack || err);
+    var timeout = /Lock/i.test(String(err && err.message));
+    return { ok: false, error: { code: timeout ? 'BUSY' : 'SERVER_ERROR',
+      message: timeout ? 'ระบบกำลังบันทึกรายการอื่นอยู่ กรุณาลองใหม่' : 'เกิดข้อผิดพลาดในระบบ' } };
+  } finally {
+    if (locked) lock.releaseLock();
+  }
+}
