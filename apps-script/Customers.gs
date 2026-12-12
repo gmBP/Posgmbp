@@ -133,6 +133,7 @@ function customerPurge_(user, d) {
     updateRow_('Preorders', p);
   });
   readAll_('PreorderLog').forEach(function (l) { if (poIds[l.preorder_id] && l.note) { l.note = ''; updateRow_('PreorderLog', l); } });
+  readAll_('Payments').forEach(function (p) { if (okIds[p.customer_id] && p.note) { p.note = ''; updateRow_('Payments', p); } });
   readAll_('AuditLog').forEach(function (a) { if (okIds[a.target] && a.detail) { a.detail = ''; updateRow_('AuditLog', a); } });   // ประวัติการสร้าง/แก้ไขเก็บชื่อไว้
   var holds = readAll_('Holds').filter(function (h) { return okIds[h.customer_id]; }).sort(function (a, b) { return b._row - a._row; });
   holds.forEach(function (h) { sheet_('Holds').deleteRow(h._row); });

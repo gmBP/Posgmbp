@@ -180,7 +180,15 @@ function shiftSummary_(user, d) {
     if (s.shop_id !== d.shop_id || s.created_by !== user.id || s.status === 'void' || s.created_at <= since) return;
     t.bill_count++; t[s.method + '_sales'] = round2_(t[s.method + '_sales'] + s.total);
   });
-  t.expected_cash = t.cash_sales;
+  // เงินสดที่ผู้ใช้คนนี้รับจากการชำระหนี้ และรายรับ/รายจ่ายเงินสดที่ลงบันทึกเอง (นับรวมในลิ้นชัก)
+  t.cash_payments = 0; t.cash_other = 0;
+  readAll_('Payments').forEach(function (p) {
+    if (p.shop_id === d.shop_id && p.created_by === user.id && !p.void_at && p.created_at > since && p.method === 'cash') t.cash_payments = round2_(t.cash_payments + p.amount);
+  });
+  readAll_('Entries').forEach(function (e) {
+    if (e.shop_id === d.shop_id && e.created_by === user.id && !e.void_at && e.created_at > since && e.method === 'cash') t.cash_other = round2_(t.cash_other + (e.kind === 'income' ? e.amount : -e.amount));
+  });
+  t.expected_cash = round2_(t.cash_sales + t.cash_payments + t.cash_other);
   return t;
 }
 
@@ -190,7 +198,7 @@ function shiftClose_(user, d) {
   var counted = Number(d.counted_cash);
   if (d.counted_cash === '' || d.counted_cash === undefined || isNaN(counted) || counted < 0) throw ApiError_('BAD_REQUEST', 'กรุณากรอกเงินสดที่นับได้');
   var rec = { id: newId_('shf'), shop_id: d.shop_id, user_id: user.id, from_at: t.from_at, closed_at: nowIso_(), bill_count: t.bill_count,
-    cash_sales: t.cash_sales, transfer_sales: t.transfer_sales, credit_sales: t.credit_sales, expected_cash: t.expected_cash,
+    cash_sales: t.cash_sales, transfer_sales: t.transfer_sales, credit_sales: t.credit_sales, expected_cash: t.expected_cash, cash_payments: t.cash_payments, cash_other: t.cash_other,
     counted_cash: round2_(counted), diff: round2_(counted - t.expected_cash), note: String(d.note || '').slice(0, 200) };
   appendRow_('Shifts', rec);
   audit_(user, 'shift.close', rec.id, { diff: rec.diff });

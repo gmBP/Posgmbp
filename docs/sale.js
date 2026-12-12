@@ -290,7 +290,7 @@
     U().api('shift.summary', { shop_id: U().S.shopId }).then(function (t) {
       var m = U().modal('<h2>ปิดกะ</h2><div class="muted">เฉพาะบิลของคุณ' + (t.from_at ? ' ตั้งแต่ ' + fmtTime(t.from_at) : ' (ยังไม่เคยปิดกะ)') + '</div>' +
         '<div class="stat" style="margin-top:10px"><div>จำนวนบิล<b>' + t.bill_count + '</b></div><div>เงินสด<b>฿' + money(t.cash_sales) + '</b></div><div>โอน<b>฿' + money(t.transfer_sales) + '</b></div><div>ขายเชื่อ<b>฿' + money(t.credit_sales) + '</b></div></div>' +
-        '<div class="fld"><label>เงินสดที่ควรมี (ยอดขายเงินสด)</label><input value="' + money(t.expected_cash) + '" disabled></div>' +
+        '<div class="fld"><label>เงินสดที่ควรมี (ขายเงินสด' + (t.cash_payments ? ' + รับชำระหนี้ ฿' + money(t.cash_payments) : '') + (t.cash_other ? ' ' + (t.cash_other > 0 ? '+' : '−') + ' รายรับ/จ่ายอื่น ฿' + money(Math.abs(t.cash_other)) : '') + ')</label><input value="' + money(t.expected_cash) + '" disabled></div>' +
         '<div class="fld"><label>เงินสดที่นับได้จริง</label><input id="cc" type="number" min="0" step="0.01" inputmode="decimal"></div><div class="total"><span>ส่วนต่าง</span><span id="df">—</span></div>' +
         '<div class="fld"><label>หมายเหตุ</label><input id="sn"></div><div class="err" id="serr"></div><div class="acts"><button class="btn line" id="cancel">ยกเลิก</button><button class="btn" id="ok">ปิดกะ</button></div>');
       var cc = U().$('#cc', m);

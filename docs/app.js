@@ -68,7 +68,7 @@
     var tabs = [['sale', 'ขาย'], ['products', 'สินค้า']];
     if (isManager()) tabs.push(['customers', 'ลูกค้า']);
     if (isManager()) tabs.push(['stock', 'สต๊อก']);
-    tabs.push(['preorders', 'พรีออเดอร์'], ['sales', 'ยอดขาย']);
+    tabs.push(['preorders', 'พรีออเดอร์'], ['sales', 'ยอดขาย'], ['account', 'บัญชี']);
     if (isAdmin()) tabs.push(['users', 'พนักงาน'], ['settings', 'ตั้งค่า']);
     if (!tabs.some(function (t) { return t[0] === S.view; })) S.view = 'sale';
     $app.innerHTML = '<div class="hdr"><h1>' + esc(S.settings.school_name || 'POS gmBP') + '<br><small>' + esc(S.user.name) + ' · ' + roleName(S.user.role) + '</small></h1>' +
