@@ -21,12 +21,13 @@
   PosViews.sale = function () {
     var S = U().S, esc = U().esc, $ = U().$;
     if (!S.shopId) { $('#main').innerHTML = '<div class="warn">ยังไม่มีหน่วยงานที่คุณใช้ได้ ให้ผู้ดูแลระบบกำหนดให้ก่อน</div>'; return; }
-    $('#main').innerHTML = '<div class="sale"><div><div class="bar"><input class="grow" id="sq" type="search" placeholder="สแกนบาร์โค้ด/บัตร หรือพิมพ์ชื่อสินค้า" autocomplete="off">' +
+    $('#main').innerHTML = '<div class="sale"><div><div class="bar"><input class="grow" id="sq" type="search" placeholder="สแกนบาร์โค้ด/บัตร หรือพิมพ์ชื่อสินค้า" autocomplete="off"><button class="btn" id="cam" title="สแกนด้วยกล้อง">📷 สแกน</button>' +
       '<select id="scat" style="width:auto"><option value="">ทุกหมวด</option>' + S.cats.filter(function (c) { return c.active; }).map(function (c) { return '<option value="' + esc(c.id) + '"' + (c.id === C.cat ? ' selected' : '') + '>' + esc(c.name) + '</option>'; }).join('') + '</select></div><div id="plist"></div></div>' +
       '<div class="card cartpane" id="cartpane"></div></div><div id="cartbar"></div>';
     var q = $('#sq'); q.value = C.q;
     q.oninput = function () { C.q = q.value; drawProducts(); };
     q.onkeydown = function (e) { if (e.key === 'Enter') scan(q.value.trim()); };
+    $('#cam').onclick = function () { PosScan.open({ title: 'สแกนสินค้า/บัตรผู้ซื้อ', continuous: true, onCode: scanCam }); };
     $('#scat').onchange = function (e) { C.cat = e.target.value; drawProducts(); };
     $('#cartbar').onclick = function () { C.open = true; drawCart(); };
     drawProducts(); drawCart();
@@ -71,6 +72,15 @@
       var shown = U().S.products.filter(function (p) { return p.active && p.name.toLowerCase().indexOf(code.toLowerCase()) >= 0; });
       if (shown.length === 1) { add(shown[0].id); C.q = ''; $('#sq').value = ''; drawProducts(); } else if (!shown.length) U().toast('ไม่พบสินค้าหรือรหัสบัตร ' + code);
     });
+  }
+
+  /** สแกนจากกล้อง: คืนข้อความสั้นๆ แสดงใต้กล้อง (กล้องเปิดค้างไว้สแกนต่อได้) */
+  function scanCam(code) {
+    var hit = U().S.products.filter(function (p) { return p.active && p.barcode === code; })[0];
+    if (hit) { add(hit.id); drawProducts(); return '✓ เพิ่ม ' + hit.name; }
+    return U().api('customer.byCode', { code: code }).then(function (c) {
+      setCust(c); return '✓ ผู้ซื้อ: ' + c.name;
+    }, function () { return 'ไม่พบสินค้าหรือบัตร ' + code; });
   }
 
   function setCust(c) { C.cust = c; drawCart(); drawProducts(); }

@@ -99,3 +99,7 @@ tr.click{cursor:pointer}
   #print-area{display:block}
   body{background:#fff}
 }
+.scanbox{position:relative;background:#000;border-radius:12px;overflow:hidden;aspect-ratio:4/3}
+.scanbox video{width:100%;height:100%;object-fit:cover;display:block}
+.scanline{position:absolute;left:10%;right:10%;top:50%;height:2px;background:var(--y);box-shadow:0 0 8px var(--y)}
+.tag.ok{background:#ecfdf5;color:#047857;border:1px solid #a7f3d0}

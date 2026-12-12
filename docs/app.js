@@ -67,6 +67,7 @@
     if (!S.user) return renderLogin();
     var tabs = [['sale', 'ขาย'], ['products', 'สินค้า']];
     if (isManager()) tabs.push(['customers', 'ลูกค้า']);
+    if (isManager()) tabs.push(['stock', 'สต๊อก']);
     tabs.push(['preorders', 'พรีออเดอร์'], ['sales', 'ยอดขาย']);
     if (isAdmin()) tabs.push(['users', 'พนักงาน'], ['settings', 'ตั้งค่า']);
     if (!tabs.some(function (t) { return t[0] === S.view; })) S.view = 'sale';
@@ -90,13 +91,14 @@
   // ---------- สินค้า ----------
   function renderProducts() {
     if (!S.shopId) { $('#main').innerHTML = '<div class="warn">ยังไม่มีหน่วยงานที่คุณใช้ได้ ให้ผู้ดูแลระบบกำหนดให้ก่อน</div>'; return; }
-    $('#main').innerHTML = '<div class="bar"><input class="grow" id="q" type="search" placeholder="ค้นหาชื่อ หรือสแกนบาร์โค้ดแล้วกด Enter" value="' + esc(S.q) + '" autocomplete="off">' +
+    $('#main').innerHTML = '<div class="bar"><input class="grow" id="q" type="search" placeholder="ค้นหาชื่อ หรือสแกนบาร์โค้ดแล้วกด Enter" value="' + esc(S.q) + '" autocomplete="off"><button class="btn line" id="cam" title="สแกนด้วยกล้อง">📷</button>' +
       '<select id="cat" style="width:auto"><option value="">ทุกหมวด</option>' + S.cats.filter(function (c) { return c.active; }).map(function (c) { return '<option value="' + esc(c.id) + '"' + (c.id === S.cat ? ' selected' : '') + '>' + esc(c.name) + '</option>'; }).join('') + '</select>' +
       (isManager() ? '<button class="btn" id="add">+ เพิ่มสินค้า</button><button class="btn line" id="imp">นำเข้า CSV</button>' : '') + '</div>' +
       '<label style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" id="off" style="width:auto"' + (S.showOff ? ' checked' : '') + '> แสดงสินค้าที่ปิดขาย</label><div id="list" style="margin-top:10px"></div>';
     var q = $('#q');
     q.oninput = function () { S.q = q.value; drawList(); };
     q.onkeydown = function (e) { if (e.key === 'Enter') scanEnter(q.value.trim()); };
+    $('#cam').onclick = function () { PosScan.open({ title: 'สแกนสินค้า', onCode: scanEnter }); };
     $('#cat').onchange = function (e) { S.cat = e.target.value; drawList(); };
     $('#off').onchange = function (e) { S.showOff = e.target.checked; drawList(); };
     if (isManager()) { $('#add').onclick = function () { productForm(null); }; $('#imp').onclick = importForm; }
