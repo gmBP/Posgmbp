@@ -14,6 +14,7 @@ var ACTIONS = {
   'me':              { roles: STAFF_ALL, fn: function (u) { return { user: publicUser_(u), shops: shopsFor_(u), settings: publicSettings_() }; } },
   'product.list':    { roles: STAFF_ALL, fn: productList_ },
   'product.byBarcode': { roles: STAFF_ALL, fn: productByBarcode_ },
+  'product.newBarcode': { roles: MANAGERS, fn: productNewBarcode_ },
   'product.save':    { roles: MANAGERS, write: true, fn: productSave_ },
   'product.setActive': { roles: MANAGERS, write: true, fn: productSetActive_ },
   'product.image':   { roles: MANAGERS, write: true, fn: productImage_ },

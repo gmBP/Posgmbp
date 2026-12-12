@@ -34,8 +34,9 @@
         var w = video.videoWidth, h = video.videoHeight; if (!w) return Promise.resolve(null);
         cv.width = w; cv.height = h; cx.drawImage(video, 0, 0, w, h);
         try {
-          var img = cx.getImageData(0, 0, w, h);
-          var src = new Z.RGBLuminanceSource(new Uint8ClampedArray(img.data.buffer), w, h);
+          var d = cx.getImageData(0, 0, w, h).data, gray = new Uint8ClampedArray(w * h);
+          for (var i = 0, j = 0; i < gray.length; i++, j += 4) gray[i] = (d[j] * 77 + d[j + 1] * 150 + d[j + 2] * 29) >> 8;   // ความสว่างของแต่ละจุด
+          var src = new Z.RGBLuminanceSource(gray, w, h);
           return Promise.resolve(reader.decode(new Z.BinaryBitmap(new Z.HybridBinarizer(src))).getText());
         } catch (e) { return Promise.resolve(null); }   // ไม่พบรหัสในเฟรมนี้
       };

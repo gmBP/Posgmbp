@@ -78,3 +78,17 @@ test('พนักงานขาย: ดูได้ แต่รับเข�
   for (const [act, d] of [['stock.receive', { request_id: 'q', items: [{ product_id: a.id, qty: 1 }] }], ['stock.adjust', { product_id: a.id, qty: 1, reason: 'found' }], ['stock.count', { counts: [{ product_id: a.id, counted: 1 }] }]])
     assert.equal(env.call(act, Object.assign({ shop_id: shop }, d), t).error.code, 'FORBIDDEN', act);
 });
+
+test('บาร์โค้ดภายในร้าน: ออกให้เอง EAN-13 ถูกต้อง รันต่อเนื่อง ไม่ซ้ำ', () => {
+  const { env, shop } = setup();
+  const ean = c => { let s = 0; for (let i = 0; i < 12; i++) s += +c[i] * (i % 2 ? 3 : 1); return String((10 - s % 10) % 10) === c[12]; };
+  const first = env.call('product.newBarcode', { shop_id: shop }, env.token).data.barcode;
+  assert.match(first, /^20\d{11}$/); assert.ok(ean(first)); assert.equal(first.slice(0, 12), '200000000001');
+  const mk = (extra) => env.call('product.save', Object.assign({ shop_id: shop, name: 'ไม่มีบาร์โค้ด', price_student: 5 }, extra), env.token);
+  const a = mk({}), b = mk({ name: 'อีกอัน' });
+  assert.equal(a.ok, true, JSON.stringify(a)); assert.equal(a.data.barcode, first);
+  assert.ok(ean(b.data.barcode)); assert.notEqual(a.data.barcode, b.data.barcode); assert.equal(b.data.barcode.slice(0, 12), '200000000002');
+  assert.equal(env.call('product.newBarcode', { shop_id: shop }, env.token).data.barcode.slice(0, 12), '200000000003');
+  assert.equal(mk({ id: a.data.id, barcode: '' }).error.code, 'BAD_REQUEST', 'แก้ไขสินค้าเดิมต้องมีบาร์โค้ด');
+  assert.equal(env.call('product.byBarcode', { shop_id: shop, barcode: first }, env.token).data.id, a.data.id, 'สแกนรหัสที่ระบบออกให้แล้วเจอสินค้า');
+});

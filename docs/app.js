@@ -144,7 +144,8 @@
     var isNew = !p; p = p || { barcode: barcode || '', name: '', category_id: S.cat, unit: 'ชิ้น', cost: 0, price_student: '', price_teacher: '', reorder_level: 5, image_url: '', active: true };
     var m = modal('<h2>' + (isNew ? 'เพิ่มสินค้าใหม่' : 'แก้ไขสินค้า') + '</h2>' +
       '<div class="bar"><div class="imgbox" id="pv">' + (p.image_url ? '<img alt="" src="' + esc(p.image_url) + '">' : '▢') + '</div><div><input type="file" id="file" accept="image/*"><div class="muted">ย่อรูปให้อัตโนมัติก่อนอัปโหลด</div></div></div>' +
-      '<div class="fld"><label>บาร์โค้ด</label><input id="f_barcode" value="' + esc(p.barcode) + '" inputmode="numeric" autocomplete="off"></div>' +
+      '<div class="fld"><label>บาร์โค้ด' + (isNew ? ' (ไม่มี? กดปุ่มให้ระบบสร้างให้ แล้วพิมพ์ป้ายไปติด)' : '') + '</label><div class="bar" style="margin:0"><input class="grow" id="f_barcode" value="' + esc(p.barcode) + '" autocomplete="off"' + (isNew ? ' placeholder="เว้นว่าง = ระบบสร้างให้ตอนบันทึก"' : '') + '>' +
+        (isNew ? '<button type="button" class="btn line" id="f_gen">สร้างให้</button>' : '') + '</div></div>' +
       '<div class="fld"><label>ชื่อสินค้า</label><input id="f_name" value="' + esc(p.name) + '"></div>' +
       '<div class="row2"><div class="fld"><label>หมวดหมู่</label><select id="f_cat"><option value="">— ไม่ระบุ —</option>' + S.cats.filter(function (c) { return c.active; }).map(function (c) { return '<option value="' + esc(c.id) + '"' + (c.id === p.category_id ? ' selected' : '') + '>' + esc(c.name) + '</option>'; }).join('') + '</select></div>' +
       '<div class="fld"><label>หน่วย</label><input id="f_unit" value="' + esc(p.unit) + '"></div></div>' +
@@ -159,6 +160,9 @@
       (isNew ? '' : '<button class="btn red" id="toggle">' + (p.active ? 'ปิดขาย' : 'เปิดขาย') + '</button>') +
       '<button class="btn line" id="cancel">ยกเลิก</button><button class="btn" id="save">บันทึก</button></div>');
     var imgData = null;
+    if ($('#f_gen', m)) $('#f_gen', m).onclick = function () {
+      api('product.newBarcode', { shop_id: S.shopId }).then(function (r) { $('#f_barcode', m).value = r.barcode; }, function (e) { $('#ferr', m).textContent = e.message; });
+    };
     $('#file', m).onchange = function (e) {
       var f = e.target.files[0]; if (!f) return;
       shrink(f).then(function (r) { imgData = r; $('#pv', m).innerHTML = '<img alt="" src="data:image/jpeg;base64,' + r + '">'; }, function () { $('#ferr', m).textContent = 'อ่านรูปไม่ได้'; });
@@ -172,9 +176,11 @@
       var data = { id: p.id, shop_id: S.shopId, barcode: $('#f_barcode', m).value, name: $('#f_name', m).value, category_id: $('#f_cat', m).value, unit: $('#f_unit', m).value,
         cost: $('#f_cost', m).value, no_stock: $('#f_ns', m).checked, price_student: $('#f_ps', m).value, price_teacher: $('#f_pt', m).value, reorder_level: $('#f_ro', m).value };
       if (isNew) data.initial_stock = $('#f_init', m).value;
+      var autoCode = isNew && !String(data.barcode).trim();
       api('product.save', data).then(function (saved) {
+        if (autoCode) toast('ระบบสร้างบาร์โค้ด ' + saved.barcode + ' ให้แล้ว พิมพ์ป้ายได้ที่เมนูสต๊อก > ป้าย');
         return imgData ? api('product.image', { id: saved.id, mime: 'image/jpeg', base64: imgData }) : null;
-      }).then(function () { m.remove(); toast('บันทึกแล้ว'); return reload(); }, function (e) { btn.disabled = false; $('#ferr', m).textContent = e.message; });
+      }).then(function () { m.remove(); if (!autoCode) toast('บันทึกแล้ว'); return reload(); }, function (e) { btn.disabled = false; $('#ferr', m).textContent = e.message; });
     };
   }
 

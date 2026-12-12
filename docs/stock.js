@@ -5,13 +5,13 @@
   function U() { return window.PosUI; }
   var TYPE = { initial: 'ตั้งต้น', receive: 'รับเข้า', sale: 'ขาย', void: 'ยกเลิกบิล', adjust: 'ปรับ', count: 'นับสต๊อก', return: 'รับคืน' };
   var REASON = [['damaged', 'ชำรุด/เสียหาย'], ['lost', 'สูญหาย'], ['expired', 'หมดอายุ'], ['found', 'พบเพิ่ม'], ['other', 'อื่นๆ']];
-  var V = { tab: 'low', rcv: [], rid: '', supplier: '', note: '', cnt: [], cq: '', mtype: '', mv: [], aq: '' };
+  var V = { tab: 'low', rcv: [], rid: '', supplier: '', note: '', cnt: [], lab: [], cq: '', mtype: '', mv: [], aq: '' };
 
   PosViews.stock = function () {
-    var $ = U().$, tabs = [['low', 'ใกล้หมด'], ['receive', 'รับเข้า'], ['count', 'นับสต๊อก'], ['adjust', 'ปรับ'], ['history', 'ประวัติ']];
+    var $ = U().$, tabs = [['low', 'ใกล้หมด'], ['receive', 'รับเข้า'], ['count', 'นับสต๊อก'], ['adjust', 'ปรับ'], ['history', 'ประวัติ'], ['labels', 'ป้าย']];
     $('#main').innerHTML = '<div class="bar">' + tabs.map(function (t) { return '<button class="btn ' + (V.tab === t[0] ? '' : 'line') + ' sm" data-t="' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</div><div id="sbody"></div>';
     $('#main').querySelectorAll('button[data-t]').forEach(function (b) { b.onclick = function () { V.tab = b.dataset.t; PosViews.stock(); }; });
-    ({ low: drawLow, receive: drawReceive, count: drawCount, adjust: drawAdjust, history: drawHistory })[V.tab]();
+    ({ low: drawLow, receive: drawReceive, count: drawCount, adjust: drawAdjust, history: drawHistory, labels: drawLabels })[V.tab]();
   };
 
   function tracked() { return U().S.products.filter(function (p) { return p.active && !p.no_stock; }); }
@@ -19,14 +19,15 @@
   function refresh() { return U().loadShopData(); }
 
   /** ช่องค้นหา/สแกนเลือกสินค้า: onPick(product) */
-  function picker(el, onPick, hint) {
+  function picker(el, onPick, hint, allItems) {
+    var pool = function () { return allItems ? U().S.products.filter(function (p) { return p.active; }) : tracked(); };
     var esc = U().esc;
     el.innerHTML = '<div class="bar"><input class="grow" id="pk" type="search" placeholder="' + esc(hint || 'สแกน/พิมพ์ชื่อหรือบาร์โค้ด แล้วกด Enter') + '" autocomplete="off"><button class="btn" id="pkcam">📷</button></div><div id="pkres"></div>';
     var q = U().$('#pk'), res = U().$('#pkres');
     function find(text) {
       text = text.toLowerCase();
-      return tracked().filter(function (p) { return p.barcode.toLowerCase() === text; }).concat(
-        tracked().filter(function (p) { return p.barcode.toLowerCase() !== text && (p.name.toLowerCase().indexOf(text) >= 0 || p.barcode.toLowerCase().indexOf(text) >= 0); })).slice(0, 8);
+      return pool().filter(function (p) { return p.barcode.toLowerCase() === text; }).concat(
+        pool().filter(function (p) { return p.barcode.toLowerCase() !== text && (p.name.toLowerCase().indexOf(text) >= 0 || p.barcode.toLowerCase().indexOf(text) >= 0); })).slice(0, 8);
     }
     q.oninput = function () {
       var t = q.value.trim(); if (!t) { res.innerHTML = ''; return; }
@@ -41,7 +42,7 @@
     };
     U().$('#pkcam').onclick = function () {
       PosScan.open({ title: 'สแกนสินค้า', continuous: true, onCode: function (code) {
-        var p = tracked().filter(function (x) { return x.barcode === code; })[0];
+        var p = pool().filter(function (x) { return x.barcode === code; })[0];
         if (!p) return 'ไม่พบสินค้า ' + code;
         onPick(p); return '✓ ' + p.name;
       } });
@@ -165,6 +166,40 @@
       U().api('stock.adjust', { shop_id: U().S.shopId, product_id: p.id, qty: q, reason: m.querySelector('#ar').value, note: m.querySelector('#an').value }).then(function (r) {
         m.remove(); U().toast(r.name + ' ' + r.before + ' → ' + r.after); return refresh();
       }).then(function () { PosViews.stock(); }, function (e) { m.querySelector('#ay').disabled = false; U().fail(e); });
+    };
+  }
+
+  // ---------- ป้ายบาร์โค้ด (พิมพ์ A4 ตัดเอง) ----------
+  function drawLabels() {
+    var $ = U().$, esc = U().esc;
+    $('#sbody').innerHTML = '<div class="muted" style="margin-bottom:6px">เลือกสินค้าที่จะพิมพ์ป้ายพร้อมจำนวนดวง พิมพ์ลงกระดาษ A4 ธรรมดา 24 ดวง/แผ่น (3 คอลัมน์ x 8 แถว) แล้วตัดตามเส้นประ</div><div id="pkbox"></div><div id="ll"></div>' +
+      '<div class="acts"><button class="btn line" id="lall">เพิ่มทั้งหมด</button><button class="btn line" id="lclr">ล้าง</button><button class="btn" id="lprint">พิมพ์ป้าย</button></div>';
+    picker($('#pkbox'), function (p) { var l = V.lab.filter(function (x) { return x.id === p.id; })[0]; if (l) l.n++; else V.lab.push({ id: p.id, n: 1 }); lines(); }, 'สแกน/พิมพ์ชื่อหรือบาร์โค้ดของสินค้า', true);
+    function lines() {
+      var el = $('#ll'); if (!el) return;
+      var total = V.lab.reduce(function (t, l) { return t + (Number(l.n) || 0); }, 0);
+      el.innerHTML = V.lab.length ? '<div class="tw"><table><tr><th>สินค้า</th><th>จำนวนดวง</th><th></th></tr>' + V.lab.map(function (l, i) {
+        var p = byId(l.id) || { name: '?', barcode: '' };
+        return '<tr><td>' + esc(p.name) + '<div class="muted">' + esc(p.barcode) + '</div></td><td><input type="number" min="1" max="200" step="1" inputmode="numeric" style="width:76px" data-n="' + i + '" value="' + l.n + '"></td><td><button class="btn line sm" data-x="' + i + '">ลบ</button></td></tr>';
+      }).join('') + '</table></div><div class="muted">รวม ' + total + ' ดวง ประมาณ ' + Math.ceil(total / 24) + ' แผ่น</div>' : '<div class="card muted">ยังไม่มีรายการ</div>';
+      el.querySelectorAll('input[data-n]').forEach(function (i) { i.oninput = function () { V.lab[i.dataset.n].n = i.value; }; });
+      el.querySelectorAll('button[data-x]').forEach(function (b) { b.onclick = function () { V.lab.splice(b.dataset.x, 1); lines(); }; });
+    }
+    lines();
+    $('#lall').onclick = function () { U().S.products.filter(function (p) { return p.active; }).forEach(function (p) { if (!V.lab.some(function (x) { return x.id === p.id; })) V.lab.push({ id: p.id, n: 1 }); }); lines(); };
+    $('#lclr').onclick = function () { V.lab = []; lines(); };
+    $('#lprint').onclick = function () {
+      var cells = [];
+      V.lab.forEach(function (l) { var p = byId(l.id); var n = Math.min(Math.max(Math.floor(Number(l.n)) || 0, 0), 200); for (var k = 0; k < n; k++) if (p) cells.push(p); });
+      if (!cells.length) return U().toast('ยังไม่มีป้ายที่จะพิมพ์');
+      var bad = cells.filter(function (p) { try { PosBarcode.encode(p.barcode); return false; } catch (e) { return true; } })[0];
+      if (bad) return U().toast('บาร์โค้ดของ "' + bad.name + '" มีอักขระที่พิมพ์เป็นแท่งไม่ได้ แก้ที่หน้าสินค้าก่อน');
+      document.getElementById('print-area').innerHTML = '<div class="lblpage">' + cells.map(function (p) {
+        return '<div class="lbl"><div class="ln">' + esc(p.name) + '</div>' + PosBarcode.svg(p.barcode, { module: 2, height: 46 }) + '<div class="lp">฿' + U().baht(p.price_student) + '</div></div>';
+      }).join('') + '</div>';
+      document.body.classList.add('print-labels');
+      var done = function () { document.body.classList.remove('print-labels'); window.removeEventListener('afterprint', done); };
+      window.addEventListener('afterprint', done); window.print();
     };
   }
 

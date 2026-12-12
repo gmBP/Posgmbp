@@ -44,6 +44,33 @@ function productByBarcode_(user, d) {
   return withStock_(found, stockMap_(d.shop_id));
 }
 
+/** เลขตรวจ EAN-13 จากเลข 12 หลักแรก */
+function ean13Check_(body12) {
+  var sum = 0;
+  for (var i = 0; i < 12; i++) sum += Number(body12.charAt(i)) * (i % 2 === 0 ? 1 : 3);
+  return String((10 - (sum % 10)) % 10);
+}
+
+/**
+ * บาร์โค้ดภายในร้าน: EAN-13 ขึ้นต้น 20 (ช่วงที่มาตรฐานกันไว้ให้ใช้ภายใน) + เลขรัน 10 หลัก + เลขตรวจ
+ * เลขรันถัดไปดูจากทุกหน่วยงาน เพื่อไม่ให้ซ้ำกันเมื่อย้ายสินค้าหรือรวมข้อมูล
+ */
+function nextInternalBarcode_(products, skip) {
+  var max = 0, re = /^20(\d{10})\d$/;
+  products.forEach(function (p) {
+    var m = re.exec(p.barcode);
+    if (m && ean13Check_(p.barcode.slice(0, 12)) === p.barcode.charAt(12)) max = Math.max(max, Number(m[1]));
+  });
+  var n = Math.max(max, skip || 0) + 1, body = '20' + ('0000000000' + n).slice(-10);
+  return body + ean13Check_(body);
+}
+
+/** ขอบาร์โค้ดภายในร้านอันถัดไป (ยังไม่จองจนกว่าจะบันทึกสินค้า ถ้าซ้ำตอนบันทึกระบบจะแจ้ง) */
+function productNewBarcode_(user, d) {
+  requireShop_(user, d && d.shop_id);
+  return { barcode: nextInternalBarcode_(readAll_('Products')) };
+}
+
 function cleanMoney_(v, label) {
   var n = Number(v === '' || v === undefined || v === null ? 0 : v);
   if (isNaN(n) || n < 0) throw ApiError_('BAD_REQUEST', label + 'ต้องเป็นตัวเลขไม่ติดลบ');
@@ -79,6 +106,10 @@ function checkCategory_(id) {
 function productSave_(user, d) {
   d = d || {};
   requireShop_(user, d.shop_id);
+  if (!String(d.barcode || '').trim()) {                       // ไม่กรอกบาร์โค้ด = ให้ระบบออกรหัสภายในร้านให้
+    if (d.id) throw ApiError_('BAD_REQUEST', 'กรุณากรอกบาร์โค้ด');
+    d.barcode = nextInternalBarcode_(readAll_('Products'));
+  }
   var n = normalizeProduct_(d);
   checkCategory_(n.category_id);
   var all = readAll_('Products');
