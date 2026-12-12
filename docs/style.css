@@ -111,3 +111,7 @@ tr.click{cursor:pointer}
 .lbl svg{width:100%;height:auto;max-height:20mm}
 .lbl .lp{font-size:12px;font-weight:700}
 @media print{body.print-labels{margin:0}}
+/* รายงานราชการ A4: หน้ากระดาษไม่มีขอบเพราะระยะขอบอยู่ในหน้าเอง */
+@page report{size:A4;margin:0}
+.chk{display:inline-flex;align-items:center;gap:6px;margin-right:12px}
+@media print{body.print-report #print-area{width:794px;margin:0}}
