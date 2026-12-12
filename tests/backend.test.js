@@ -206,3 +206,14 @@ test('showSetupInfo/useLocalPreset: ตรวจไฟล์ที่ผูก�
   assert.equal(env.props.SHEET_ID, 'MY_SHEET');
   assert.match(env.run('showSetupInfo()'), /ตรงกับ PRESET_SHEET_ID/);
 });
+
+test('รูปสินค้า: ถ้าตั้งแชร์ไม่ได้ บอกขั้นที่พลาดและไม่ทิ้งไฟล์ค้าง', () => {
+  const env = boot(), shop = shopOf(env);
+  const p = env.call('product.save', prod({ shop_id: shop }), env.token).data;
+  env.drive.failShare = true;
+  const r = env.call('product.image', { id: p.id, mime: 'image/jpeg', base64: Buffer.from('x').toString('base64') }, env.token);
+  assert.equal(r.error.code, 'IMAGE_FAILED');
+  assert.match(r.error.message, /ตั้งค่าให้ทุกคนที่มีลิงก์/); assert.match(r.error.message, /sharing policy/);
+  assert.equal(env.drive.files[env.drive.files.length - 1].trashed, true);
+  assert.equal(env.call('product.list', { shop_id: shop }, env.token).data[0].image_url, '', 'ไม่บันทึกลิงก์เมื่อพลาด');
+});

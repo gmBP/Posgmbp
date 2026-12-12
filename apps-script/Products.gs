@@ -165,16 +165,30 @@ function productImage_(user, d) {
   requireShop_(user, p.shop_id);
   var mime = String(d.mime || '');
   if (['image/jpeg', 'image/png', 'image/webp'].indexOf(mime) < 0) throw ApiError_('BAD_REQUEST', 'รองรับเฉพาะ JPG, PNG, WebP');
-  var bytes = Utilities.base64Decode(String(d.base64 || ''));
-  if (!bytes.length) throw ApiError_('BAD_REQUEST', 'ไม่มีข้อมูลรูป');
-  if (bytes.length > LIMITS.MAX_IMAGE_BYTES) throw ApiError_('TOO_LARGE', 'รูปใหญ่เกิน 1 MB');
-  var folder = DriveApp.getFolderById(getSettings_().image_folder_id);
-  var ext = mime === 'image/png' ? 'png' : mime === 'image/webp' ? 'webp' : 'jpg';
-  var file = folder.createFile(Utilities.newBlob(bytes, mime, p.id + '_' + Date.now() + '.' + ext));
-  file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
-  p.image_url = 'https://drive.google.com/thumbnail?id=' + file.getId() + '&sz=w400';
-  p.updated_at = nowIso_();
-  updateRow_('Products', p);
+  var step = 'อ่านข้อมูลรูป', file = null;
+  try {
+    var bytes = Utilities.base64Decode(String(d.base64 || ''));
+    if (!bytes.length) throw ApiError_('BAD_REQUEST', 'ไม่มีข้อมูลรูป');
+    if (bytes.length > LIMITS.MAX_IMAGE_BYTES) throw ApiError_('TOO_LARGE', 'รูปใหญ่เกิน 1 MB');
+    step = 'เปิดโฟลเดอร์รูปใน Drive';
+    var folderId = getSettings_().image_folder_id;
+    if (!folderId) throw ApiError_('BAD_REQUEST', 'ยังไม่ได้ตั้งโฟลเดอร์เก็บรูป (รัน setupSystem)');
+    var folder = DriveApp.getFolderById(folderId);
+    var ext = mime === 'image/png' ? 'png' : mime === 'image/webp' ? 'webp' : 'jpg';
+    step = 'บันทึกไฟล์รูปลงโฟลเดอร์';
+    file = folder.createFile(Utilities.newBlob(bytes, mime, p.id + '_' + Date.now() + '.' + ext));
+    step = 'ตั้งค่าให้ทุกคนที่มีลิงก์ดูรูปได้';
+    file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+    step = 'บันทึกลิงก์รูปลงชีต';
+    p.image_url = 'https://drive.google.com/thumbnail?id=' + file.getId() + '&sz=w400';
+    p.updated_at = nowIso_();
+    updateRow_('Products', p);
+  } catch (err) {
+    if (err && err.isApiError) throw err;
+    if (file) { try { file.setTrashed(true); } catch (e2) { /* ลบไฟล์ที่ค้างไม่ได้ก็ข้าม */ } }   // ไม่ทิ้งไฟล์ค้างใน Drive
+    console.error('product.image ล้มเหลวที่ขั้น ' + step + ': ' + (err && err.stack || err));
+    throw ApiError_('IMAGE_FAILED', 'อัปโหลดรูปไม่สำเร็จ (ขั้น: ' + step + ') ' + String(err && err.message || err).slice(0, 200));
+  }
   audit_(user, 'product.image', p.id);
   return { id: p.id, image_url: p.image_url };
 }

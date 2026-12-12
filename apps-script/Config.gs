@@ -3,7 +3,7 @@
  * โครงสร้างตาราง (แท็บใน Google Sheets) และค่าคงที่ของระบบ
  * 1 ไฟล์ Sheets = 1 โรงเรียน, หน่วยงาน/ร้านค้าแยกด้วย shop_id
  */
-var APP_VERSION = '0.4.1-barcode';
+var APP_VERSION = '0.4.2-image-diag';
 
 var SCHEMA = {
   Settings: ['key', 'value', 'updated_at'],
