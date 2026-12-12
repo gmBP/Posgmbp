@@ -4,6 +4,7 @@
   window.PosViews = window.PosViews || {};
   function U() { return window.PosUI; }
   var V = { status: 'open', q: '', data: null };
+  var REASONS = ['ทำบัตรครั้งแรก', 'บัตรหาย', 'บัตรชำรุด', 'เปลี่ยนชื่อ-สกุล/รูป', 'นักเรียนใหม่'];
   var ST = { ordered: 'รอดำเนินการ', processing: 'กำลังทำ', ready: 'พร้อมรับ', done: 'รับแล้ว', cancelled: 'ยกเลิก' };
   var FILTERS = [['open', 'ที่ยังค้าง'], ['ordered', 'รอดำเนินการ'], ['processing', 'กำลังทำ'], ['ready', 'พร้อมรับ'], ['done', 'รับแล้ว'], ['cancelled', 'ยกเลิก']];
 
@@ -20,7 +21,7 @@
   PosViews.preorders = function () {
     var $ = U().$, esc = U().esc;
     if (!U().S.shopId) { $('#main').innerHTML = '<div class="warn">ยังไม่มีหน่วยงาน</div>'; return; }
-    $('#main').innerHTML = '<div class="bar"><input class="grow" id="pq" type="search" placeholder="ค้นหาชื่อ ชั้น หรือเลขที่" value="' + esc(V.q) + '" autocomplete="off"><button class="btn" id="add">+ รับพรีออเดอร์</button><button class="btn line" id="prt">พิมพ์รายชื่อตามรับ</button></div>' +
+    $('#main').innerHTML = '<div class="bar"><input class="grow" id="pq" type="search" placeholder="ค้นหาชื่อ ชั้น เบอร์โทร หรือเลขที่" value="' + esc(V.q) + '" autocomplete="off"><button class="btn" id="add">+ รับพรีออเดอร์</button><button class="btn line" id="prt">พิมพ์รายชื่อตามรับ</button></div>' +
       '<div class="chips" id="flt" style="margin-bottom:12px"></div><div id="pbody" class="muted">กำลังโหลด...</div>';
     var t; $('#pq').oninput = function (e) { V.q = e.target.value; clearTimeout(t); t = setTimeout(load, 250); };
     $('#add').onclick = function () { createForm(); };
@@ -44,7 +45,7 @@
     body.className = '';
     body.innerHTML = r.preorders.length ? '<div class="tw"><table><tr><th>เลขที่</th><th>ผู้ซื้อ</th><th>รายการ</th><th>สถานะ</th></tr>' + r.preorders.map(function (po) {
       var wait = po.status === 'ready' ? '<div class="muted">รอมา ' + waitDays(po) + ' วัน' + (po.follow_count ? ' · ตามแล้ว ' + po.follow_count + ' ครั้ง' : '') + '</div>' : '';
-      return '<tr class="click" data-id="' + esc(po.id) + '"><td>' + esc(po.order_no.split('-').slice(-2).join('-')) + '</td><td>' + esc(po.customer_name) + '<div class="muted">' + esc(po.group_name) + '</div></td><td>' + esc(itemsText(po)) + '</td><td><span class="' + tagCls(po.status) + '">' + ST[po.status] + '</span>' + wait + '</td></tr>';
+      return '<tr class="click" data-id="' + esc(po.id) + '"><td>' + esc(po.order_no.split('-').slice(-2).join('-')) + '</td><td>' + esc(po.customer_name) + '<div class="muted">' + esc(po.group_name) + (po.contact_phone ? ' · โทร ' + esc(po.contact_phone) : '') + '</div></td><td>' + esc(itemsText(po)) + (po.reason ? '<div class="muted">เหตุผล: ' + esc(po.reason) + '</div>' : '') + '</td><td><span class="' + tagCls(po.status) + '">' + ST[po.status] + '</span>' + wait + '</td></tr>';
     }).join('') + '</table></div>' : '<div class="card muted">ไม่มีรายการ' + (V.status === 'open' && !V.q ? ' กด "+ รับพรีออเดอร์" เพื่อเริ่ม' : '') + '</div>';
     body.querySelectorAll('tr.click').forEach(function (tr) { tr.onclick = function () { detail(tr.dataset.id); }; });
   }
@@ -55,7 +56,10 @@
     var m = U().modal('<h2>รับพรีออเดอร์</h2>' +
       '<div class="bar"><span class="grow">ผู้ซื้อ: <b id="cn">ยังไม่เลือก</b></span><button class="btn line sm" id="pick">เลือกผู้ซื้อ</button></div>' +
       '<div class="fld"><label>เลือกสินค้า/บริการ</label><input id="ps" type="search" placeholder="ค้นหาชื่อ เช่น บัตร" autocomplete="off"></div><div id="res" class="chips" style="margin-bottom:10px"></div>' +
-      '<div id="ln"></div><div class="fld" style="margin-top:10px"><label>หมายเหตุ</label><input id="nt" placeholder="เช่น ถ่ายรูปแล้ว ส่งรูปเอง"></div><div class="err" id="perr"></div>' +
+      '<div id="ln"></div>' +
+      '<div class="fld" style="margin-top:10px"><label>เหตุผล (ถ้ามี)</label><div class="chips" id="rs" style="margin-bottom:6px">' + REASONS.map(function (r) { return '<button type="button">' + r + '</button>'; }).join('') + '</div><input id="rn" placeholder="เช่น บัตรหาย บัตรชำรุด นักเรียนใหม่" maxlength="200"></div>' +
+      '<div class="fld"><label>เบอร์โทรติดต่อกลับ</label><input id="tel" type="tel" inputmode="tel" placeholder="เช่น 081-234-5678" autocomplete="off"></div>' +
+      '<div class="fld"><label>หมายเหตุ</label><input id="nt" placeholder="เช่น ถ่ายรูปแล้ว ส่งรูปเอง"></div><div class="err" id="perr"></div>' +
       '<div class="acts"><button class="btn line" id="cancel">ยกเลิก</button><button class="btn line" id="saveNext">บันทึก + คนถัดไป</button><button class="btn" id="save">บันทึก</button></div>');
     var $ = function (s) { return U().$(s, m); };
     function pname(id) { var p = S.products.filter(function (x) { return x.id === id; })[0]; return p ? p.name : ''; }
@@ -75,13 +79,14 @@
       });
     }
     $('#ps').oninput = function (e) { pq = e.target.value; drawRes(); };
+    m.querySelectorAll('#rs button').forEach(function (b) { b.onclick = function () { $('#rn').value = b.textContent; }; });
     $('#pick').onclick = function () { PosSale.pickCustomer(function (c) { cust = c; $('#cn').textContent = c ? c.name + (c.group_name ? ' (' + c.group_name + ')' : '') : 'ยังไม่เลือก'; }); };
     $('#cancel').onclick = function () { m.remove(); };
     function save(next) {
       $('#perr').textContent = '';
       if (!cust) { $('#perr').textContent = 'กรุณาเลือกผู้ซื้อ'; return; }
       var btns = m.querySelectorAll('.acts button'); btns.forEach(function (b) { b.disabled = true; });
-      U().api('preorder.create', { shop_id: S.shopId, request_id: reqId, customer_id: cust.id, items: lines, note: $('#nt').value }).then(function (po) {
+      U().api('preorder.create', { shop_id: S.shopId, request_id: reqId, customer_id: cust.id, items: lines, note: $('#nt').value, reason: $('#rn').value, contact_phone: $('#tel').value }).then(function (po) {
         m.remove(); U().toast('รับพรีออเดอร์ ' + po.order_no + ' แล้ว'); load(); if (next) createForm(lines);
       }, function (e) { btns.forEach(function (b) { b.disabled = false; }); $('#perr').textContent = e.message; });
     }
@@ -94,10 +99,12 @@
   function detail(id) {
     U().api('preorder.get', { id: id }).then(function (po) {
       var esc = U().esc, open = po.status !== 'done' && po.status !== 'cancelled';
-      var LOGT = { create: 'รับเรื่อง', status: 'เปลี่ยนสถานะ', follow: 'ติดตาม', done: 'รับของ', cancel: 'ยกเลิก' };
+      var LOGT = { edit: 'แก้ไข', create: 'รับเรื่อง', status: 'เปลี่ยนสถานะ', follow: 'ติดตาม', done: 'รับของ', cancel: 'ยกเลิก' };
       var m = U().modal('<h2>' + esc(po.order_no) + '</h2><div class="muted">' + esc(po.customer_name) + (po.group_name ? ' · ' + esc(po.group_name) : '') + ' · <span class="' + tagCls(po.status) + '">' + ST[po.status] + '</span></div>' +
         '<div class="card" style="margin-top:10px">' + po.items.map(function (i) { return '<div class="rw" style="display:flex;justify-content:space-between"><span>' + esc(i.name) + '</span><b>× ' + i.qty + '</b></div>'; }).join('') +
         (open ? '<div class="muted" style="margin-top:6px">ประมาณ ฿' + U().baht(estimate(po)) + ' (ราคาปัจจุบัน ชำระตอนรับของ)</div>' : '') + (po.note ? '<div class="muted">หมายเหตุ: ' + esc(po.note) + '</div>' : '') + '</div>' +
+        '<div class="card"><div>เหตุผล: <b>' + esc(po.reason || '-') + '</b></div><div>โทรกลับ: ' + (po.contact_phone ? '<a href="tel:' + esc(po.contact_phone) + '"><b>' + esc(po.contact_phone) + '</b></a>' : '<span class="neg">ยังไม่มีเบอร์ติดต่อ</span>') + '</div>' +
+        (open ? '<div class="row2" style="margin-top:10px"><div class="fld"><label>แก้เหตุผล</label><input id="ereason" value="' + esc(po.reason) + '" maxlength="200"></div><div class="fld"><label>แก้เบอร์โทร</label><input id="ephone" type="tel" inputmode="tel" value="' + esc(po.contact_phone) + '"></div></div><button class="btn line sm" id="esave">บันทึกการแก้ไข</button>' : '') + '</div>' +
         (po.status === 'cancelled' ? '<div class="warn">ยกเลิก: ' + esc(po.cancel_reason) + '</div>' : '') +
         (open ? '<div class="fld"><label>บันทึกการติดตาม / เหตุผลที่ยกเลิก</label><input id="nt" placeholder="เช่น ฝากครูประจำชั้นแจ้งแล้ว"></div>' : '') +
         '<div class="err" id="derr"></div><div class="bar" id="acts"></div>' +
@@ -119,6 +126,10 @@
         btn('ยกเลิก', 'red', setStatus('cancelled', 'ยกเลิกแล้ว'));
       }
       if (po.status === 'done' && po.sale_id) btn('ดูใบเสร็จ', 'line', function (b) { U().api('sale.get', { id: po.sale_id }).then(function (s) { m.remove(); PosSale.receipt(s, false); }, err(b)); });
+      if ($('#esave')) $('#esave').onclick = function () {
+        var b = this; b.disabled = true; $('#derr').textContent = '';
+        U().api('preorder.update', { id: po.id, reason: $('#ereason').value, contact_phone: $('#ephone').value }).then(function () { done('บันทึกการแก้ไขแล้ว'); }, err(b));
+      };
       $('#close').onclick = function () { m.remove(); };
     }, U().fail);
   }
@@ -142,8 +153,8 @@
       var rows = r.preorders.slice().sort(function (a, b) { return a.group_name < b.group_name ? -1 : a.group_name > b.group_name ? 1 : a.customer_name < b.customer_name ? -1 : 1; });
       var td = 'style="border:1px solid #000;padding:4px 6px;font-size:13px"';
       document.getElementById('print-area').innerHTML = '<div style="font-family:\'IBM Plex Sans Thai\',sans-serif;color:#000"><h3 style="text-align:center;margin:0">รายชื่อผู้ที่ต้องมารับสินค้า</h3><div style="text-align:center;margin-bottom:8px">' + esc(U().S.settings.school_name || '') + ' · ' + PosSale.fmtTime(new Date().toISOString().slice(0, 10) + 'T00:00').slice(0, 10) + '</div>' +
-        '<table style="width:100%;border-collapse:collapse"><tr><th ' + td + '>ที่</th><th ' + td + '>ชื่อ</th><th ' + td + '>ชั้น/ฝ่าย</th><th ' + td + '>รายการ</th><th ' + td + '>รอมา (วัน)</th><th ' + td + '>ตามแล้ว</th><th ' + td + '>รับแล้ว</th></tr>' +
-        rows.map(function (po, i) { return '<tr><td ' + td + '>' + (i + 1) + '</td><td ' + td + '>' + esc(po.customer_name) + '</td><td ' + td + '>' + esc(po.group_name) + '</td><td ' + td + '>' + esc(itemsText(po)) + '</td><td ' + td + '>' + waitDays(po) + '</td><td ' + td + '>' + po.follow_count + '</td><td ' + td + '>&nbsp;</td></tr>'; }).join('') + '</table></div>';
+        '<table style="width:100%;border-collapse:collapse"><tr><th ' + td + '>ที่</th><th ' + td + '>ชื่อ</th><th ' + td + '>ชั้น/ฝ่าย</th><th ' + td + '>รายการ</th><th ' + td + '>โทร</th><th ' + td + '>รอมา (วัน)</th><th ' + td + '>ตามแล้ว</th><th ' + td + '>รับแล้ว</th></tr>' +
+        rows.map(function (po, i) { return '<tr><td ' + td + '>' + (i + 1) + '</td><td ' + td + '>' + esc(po.customer_name) + '</td><td ' + td + '>' + esc(po.group_name) + '</td><td ' + td + '>' + esc(itemsText(po)) + (po.reason ? ' (' + esc(po.reason) + ')' : '') + '</td><td ' + td + '>' + esc(po.contact_phone) + '</td><td ' + td + '>' + waitDays(po) + '</td><td ' + td + '>' + po.follow_count + '</td><td ' + td + '>&nbsp;</td></tr>'; }).join('') + '</table></div>';
       window.print();
     }, U().fail);
   }

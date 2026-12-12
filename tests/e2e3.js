@@ -39,10 +39,14 @@ for (const [c, n, g] of [['S001', 'เด็กชายเอ', 'ป.6/1'], ['S
     }
     await page.click('#pick'); await page.fill('#cq', code); await page.press('#cq', 'Enter');
     await page.waitForFunction(n => document.getElementById('cn').textContent.includes(n), name);
+    if (code === 'S001') { await page.click('#rs button:has-text("บัตรหาย")'); await page.fill('#tel', '081-234-5678'); }
+    else { await page.fill('#tel', '123'); await page.click('#save'); await page.waitForFunction(() => /เบอร์โทรไม่ถูกต้อง/.test(document.getElementById('perr').textContent)); await page.fill('#tel', ''); }
     await page.click(code === 'S001' ? '#saveNext' : '#save');
     if (code === 'S001') { await page.waitForSelector('#saveNext'); assert.match(await page.textContent('#ln'), /บัตรนักเรียน/); } // รายการคงอยู่สำหรับคนถัดไป
   }
   await page.waitForFunction(() => document.querySelectorAll('tr.click').length === 2);
+  assert.match(await page.textContent('#pbody'), /โทร 0812345678/);
+  assert.match(await page.textContent('#pbody'), /เหตุผล: บัตรหาย/);
   await page.screenshot({ path: '/tmp/s3-list.png' });
 
   // ทำให้พร้อมรับ -> ตามรับ -> รับของ
@@ -56,6 +60,8 @@ for (const [c, n, g] of [['S001', 'เด็กชายเอ', 'ป.6/1'], ['S
   await page.screenshot({ path: '/tmp/s3-ready.png' });
   await page.evaluate(() => { window.print = () => { window.__p = document.getElementById('print-area').innerHTML; }; });
   await page.click('#prt'); await page.waitForFunction(() => window.__p && /เด็กชายเอ/.test(window.__p));
+  await page.click('tr.click'); await page.fill('#ephone', '0899999999'); await page.click('#esave');
+  await page.waitForFunction(() => /0899999999/.test(document.getElementById('pbody').textContent));
   await page.click('tr.click'); await page.click('.modal #acts button:has-text("รับสินค้า")');
   await page.click('#quick button >> nth=1');
   await page.click('#ok'); await page.waitForSelector('.rcpt');

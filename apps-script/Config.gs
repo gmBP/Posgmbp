@@ -27,7 +27,7 @@ var SCHEMA = {
   // พรีออเดอร์ (เช่น บัตรนักเรียน): แจ้งความประสงค์ -> เจ้าหน้าที่ดำเนินการ -> ตามมารับ -> ชำระเงินตอนรับ
   Preorders: ['id', 'shop_id', 'order_no', 'request_id', 'customer_id', 'customer_name', 'customer_type', 'group_name',
     'status', 'note', 'follow_count', 'last_follow_at', 'created_at', 'created_by', 'updated_at', 'ready_at', 'done_at',
-    'sale_id', 'cancel_reason'],
+    'sale_id', 'cancel_reason', 'reason', 'contact_phone'],
   PreorderItems: ['id', 'preorder_id', 'shop_id', 'product_id', 'name', 'qty'],
   PreorderLog: ['id', 'preorder_id', 'at', 'user_id', 'type', 'note']
 };

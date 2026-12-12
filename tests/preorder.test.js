@@ -119,3 +119,32 @@ test('รายการ: กรองสถานะ/ค้นหา นับ�
   assert.equal(env.call('preorder.get', { id: b }, ct).error.code, 'FORBIDDEN');
   assert.equal(env.call('preorder.status', { id: b, status: 'ready' }, ct).error.code, 'FORBIDDEN');
 });
+
+test('เหตุผลและเบอร์โทร: เก็บ ตรวจรูปแบบ ค้นหาด้วยเบอร์ได้', () => {
+  const { env, shop, create } = setup();
+  const ok = create({ reason: 'บัตรหาย', contact_phone: '081-234-5678' });
+  assert.equal(ok.ok, true, JSON.stringify(ok));
+  assert.equal(ok.data.reason, 'บัตรหาย'); assert.equal(ok.data.contact_phone, '0812345678');
+  assert.equal(create({ contact_phone: '+66 81 234 5678' }).data.contact_phone, '0812345678');
+  assert.equal(create({ contact_phone: '021234567' }).data.contact_phone, '021234567');
+  assert.equal(create({ contact_phone: '12345' }).error.code, 'BAD_PHONE');
+  assert.equal(create({ contact_phone: 'abc' }).error.code, 'BAD_PHONE');
+  const none = create();
+  assert.equal(none.data.contact_phone, ''); assert.equal(none.data.reason, '');
+  assert.equal(env.call('preorder.list', { shop_id: shop, q: '0812345678' }, env.token).data.preorders.length, 2);
+  assert.equal(create({ reason: 'ก'.repeat(500) }).data.reason.length, 200);
+});
+
+test('แก้รายละเอียด: เปลี่ยนเบอร์/เหตุผล มีประวัติ แก้ทีละช่อง จบแล้วแก้ไม่ได้', () => {
+  const { env, create } = setup();
+  const id = create({ reason: 'บัตรหาย', contact_phone: '0812345678' }).data.id;
+  const up = (o) => env.call('preorder.update', Object.assign({ id }, o), env.token);
+  const r = up({ contact_phone: '0899999999' });
+  assert.equal(r.data.contact_phone, '0899999999'); assert.equal(r.data.reason, 'บัตรหาย', 'ช่องที่ไม่ส่งต้องไม่เปลี่ยน');
+  assert.equal(up({ reason: '' }).data.reason, '', 'ล้างเหตุผลได้');
+  assert.equal(up({ contact_phone: '1' }).error.code, 'BAD_PHONE');
+  assert.equal(up({}).error.code, 'BAD_REQUEST');
+  assert.deepEqual(env.call('preorder.get', { id }, env.token).data.log.map(l => l.type), ['create', 'edit', 'edit']);
+  env.call('preorder.status', { id, status: 'cancelled', reason: 'x' }, env.token);
+  assert.equal(up({ reason: 'y' }).error.code, 'BAD_TRANSITION');
+});

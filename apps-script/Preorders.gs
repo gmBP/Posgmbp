@@ -21,6 +21,15 @@ function preorderNo_(shop, now, all) {
   return prefix + ('000' + n).slice(-4);
 }
 
+/** เบอร์โทรไทย: รับ 0812345678 / 081-234-5678 / +66812345678 / 021234567 เก็บเป็นตัวเลขล้วน ว่างได้ */
+function normalizePhone_(v) {
+  var t = String(v === undefined || v === null ? '' : v).replace(/[\s\-().]/g, '');
+  if (!t) return '';
+  if (/^\+66/.test(t)) t = '0' + t.slice(3);
+  if (!/^0\d{8,9}$/.test(t)) throw ApiError_('BAD_PHONE', 'เบอร์โทรไม่ถูกต้อง (ตัวเลข 9-10 หลัก ขึ้นต้นด้วย 0)');
+  return t;
+}
+
 function preorderView_(po, items, logs) {
   var o = {};
   for (var k in po) if (k !== '_row') o[k] = po[k];
@@ -54,13 +63,15 @@ function preorderCreate_(user, d) {
   readAll_('Products').forEach(function (p) { if (p.shop_id === shop.id) prods[p.id] = p; });
   order.forEach(function (pid) { if (!prods[pid] || !prods[pid].active) throw ApiError_('NOT_FOUND', 'มีสินค้าที่ไม่พบหรือปิดขายแล้ว'); });
 
+  var phone = normalizePhone_(d.contact_phone);
   var now = nowIso_(), id = newId_('pre');
   appendRows_('PreorderItems', order.map(function (pid) {
     return { id: newId_('pit'), preorder_id: id, shop_id: shop.id, product_id: pid, name: prods[pid].name, qty: want[pid] };
   }));
   var po = { id: id, shop_id: shop.id, order_no: preorderNo_(shop, now, all), request_id: reqId, customer_id: c.id, customer_name: c.name,
     customer_type: c.type, group_name: c.group_name, status: 'ordered', note: String(d.note || '').slice(0, 200), follow_count: 0, last_follow_at: '',
-    created_at: now, created_by: user.id, updated_at: now, ready_at: '', done_at: '', sale_id: '', cancel_reason: '' };
+    created_at: now, created_by: user.id, updated_at: now, ready_at: '', done_at: '', sale_id: '', cancel_reason: '',
+    reason: String(d.reason || '').trim().slice(0, 200), contact_phone: phone };
   appendRow_('Preorders', po);
   preorderLog_(user, id, 'create', po.note);
   return preorderView_(po);
@@ -77,7 +88,7 @@ function preorderList_(user, d) {
     if (p.shop_id !== d.shop_id) return false;
     if (st === 'open' && (p.status === 'done' || p.status === 'cancelled')) return false;
     if (st !== 'open' && st !== 'all' && p.status !== st) return false;
-    return !q || p.customer_name.toLowerCase().indexOf(q) >= 0 || p.order_no.toLowerCase().indexOf(q) >= 0 || p.group_name.toLowerCase().indexOf(q) >= 0;
+    return !q || p.contact_phone.indexOf(q) >= 0 || p.customer_name.toLowerCase().indexOf(q) >= 0 || p.order_no.toLowerCase().indexOf(q) >= 0 || p.group_name.toLowerCase().indexOf(q) >= 0;
   }).sort(function (a, b) { return a.created_at < b.created_at ? -1 : 1; });
   var counts = { ordered: 0, processing: 0, ready: 0 };
   readAll_('Preorders').forEach(function (p) { if (p.shop_id === d.shop_id && counts[p.status] !== undefined) counts[p.status]++; });
@@ -145,4 +156,22 @@ function preorderPickup_(user, d) {
   updateRow_('Preorders', po);
   preorderLog_(user, po.id, 'done', 'รับของ บิล ' + sale.bill_no);
   return { preorder: preorderView_(po), sale: sale };
+}
+
+/** แก้รายละเอียดที่ยังไม่จบ: เหตุผล เบอร์โทร หมายเหตุ (ส่งเฉพาะช่องที่ต้องการแก้) */
+function preorderUpdate_(user, d) {
+  d = d || {};
+  var po = findById_('Preorders', d.id);
+  if (!po) throw ApiError_('NOT_FOUND', 'ไม่พบพรีออเดอร์');
+  requireShop_(user, po.shop_id);
+  if (po.status === 'done' || po.status === 'cancelled') throw ApiError_('BAD_TRANSITION', 'พรีออเดอร์นี้จบแล้ว แก้ไขไม่ได้');
+  var changed = [];
+  if (d.contact_phone !== undefined) { po.contact_phone = normalizePhone_(d.contact_phone); changed.push('เบอร์โทร'); }
+  if (d.reason !== undefined) { po.reason = String(d.reason).trim().slice(0, 200); changed.push('เหตุผล'); }
+  if (d.note !== undefined) { po.note = String(d.note).trim().slice(0, 200); changed.push('หมายเหตุ'); }
+  if (!changed.length) throw ApiError_('BAD_REQUEST', 'ไม่มีข้อมูลที่แก้ไข');
+  po.updated_at = nowIso_();
+  updateRow_('Preorders', po);
+  preorderLog_(user, po.id, 'edit', 'แก้ไข: ' + changed.join(', '));
+  return preorderView_(po);
 }

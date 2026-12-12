@@ -35,6 +35,7 @@ var ACTIONS = {
   'preorder.get':    { roles: STAFF_ALL, fn: preorderGet_ },
   'preorder.create': { roles: STAFF_ALL, write: true, fn: preorderCreate_ },
   'preorder.status': { roles: STAFF_ALL, write: true, fn: preorderStatus_ },
+  'preorder.update': { roles: STAFF_ALL, write: true, fn: preorderUpdate_ },
   'preorder.follow': { roles: STAFF_ALL, write: true, fn: preorderFollow_ },
   'preorder.pickup': { roles: STAFF_ALL, write: true, fn: preorderPickup_ },
   'category.list':   { roles: STAFF_ALL, fn: categoryList_ },
