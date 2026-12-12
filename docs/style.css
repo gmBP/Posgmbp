@@ -90,10 +90,10 @@ tr.click{cursor:pointer}
 @media print{body.print-labels .lblpage{width:auto}}
 @media(max-width:800px){
   .sale{grid-template-columns:1fr}
-  .cartpane{display:none;position:fixed;inset:auto 0 0 0;z-index:15;max-height:80vh;overflow:auto;border-radius:18px 18px 0 0;margin:0;box-shadow:0 -6px 24px rgba(0,0,0,.25)}
+  .cartpane{display:none;position:fixed;inset:auto 0 0 0;z-index:15;max-height:80vh;overflow:auto;padding-bottom:calc(16px + env(safe-area-inset-bottom));border-radius:18px 18px 0 0;margin:0;box-shadow:0 -6px 24px rgba(0,0,0,.25)}
   .cartpane.open{display:block}
-  #cartbar{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:14;background:var(--ink);color:#fff;padding:12px 16px;justify-content:space-between;align-items:center;border-top:3px solid var(--y);font-weight:600;cursor:pointer}
-  main{padding-bottom:70px}
+  #cartbar{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:14;background:var(--ink);color:#fff;min-height:64px;box-sizing:border-box;padding:18px 16px calc(18px + env(safe-area-inset-bottom));font-size:18px;justify-content:space-between;align-items:center;border-top:3px solid var(--y);font-weight:600;cursor:pointer}
+  main{padding-bottom:calc(96px + env(safe-area-inset-bottom))}
 }
 @media print{
   body>*:not(#print-area){display:none!important}
