@@ -44,15 +44,34 @@ env.call('user.save', { name: 'แคชเชียร์', role: 'cashier', pi
   await page.fill('#ry', String(Number(await page.inputValue('#ry'))));
   // ใช้ช่วงกำหนดเองที่ครอบวันนี้
   await page.click('button[data-p="custom"]'); await page.fill('#rf', '2026-01-01'); await page.dispatchEvent('#rf', 'change'); await page.fill('#rto', '2026-12-31'); await page.dispatchEvent('#rto', 'change');
-  await page.fill('input[data-f="doc_no"]', 'ศธ 04xxx/99'); await page.fill('input[data-f="reporter_name"]', 'นางสาวตัวอย่าง ทดสอบ');
-  await page.click('#rsave'); await page.waitForFunction(() => /ค่าเริ่มต้น/.test(document.getElementById('toast').textContent));
+  await page.fill('input[data-f="reporter_name"]', 'นางสาวตัวอย่าง ทดสอบ');
+  // ตราครุฑ อัปครั้งเดียว
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==', 'base64');
+  await page.setInputFiles('#crest', { name: 'crest.png', mimeType: 'image/png', buffer: png });
+  await page.waitForSelector('#crestx');
+  // ดูตัวอย่าง: เห็นเลขถัดไปโดยไม่ใช้เลข
+  const yy = String((n => n.getFullYear() + 543 - (n.getMonth() + 1 < 5 ? 1 : 0))(new Date())).slice(-2);
   await page.click('#rprev'); await page.waitForSelector('.modal .rpage');
-  const txt = await page.textContent('.modal');
+  let txt = await page.textContent('.modal');
+  assert.match(txt, new RegExp('บท\\. 01/' + yy)); assert.equal(await page.locator('.modal .rpage img').count(), 1);
+  await page.click('#pc').catch(() => {}); await page.click('#rprev'); await page.waitForSelector('.modal .rpage');
+  assert.match(await page.textContent('.modal'), new RegExp('บท\\. 01/' + yy), 'ดูตัวอย่างซ้ำ เลขเดิม');
+  await page.click('#pc').catch(() => {});
+  // พิมพ์จริง: ออกเลข 01 พิมพ์ซ้ำฉบับเดิมได้เลขเดิม
+  await page.click('#rprint'); await page.waitForFunction(() => window.__printed === 1);
+  assert.match(await page.textContent('#print-area'), new RegExp('บท\\. 01/' + yy));
+  await page.click('#rprint'); await page.waitForFunction(() => window.__printed === 2);
+  assert.match(await page.textContent('#print-area'), new RegExp('บท\\. 01/' + yy));
+  await page.fill('input[data-f="reporter_name"]', 'นางสาวตัวอย่าง ทดสอบ'); // ไม่เปลี่ยนรายงาน
+  // กรอกเลขเองได้
+  await page.fill('input[data-f="doc_no"]', 'ศธ 04xxx/99');
+  await page.click('#rprev'); await page.waitForSelector('.modal .rpage');
+  txt = await page.textContent('.modal');
   assert.match(txt, /บันทึกข้อความ/); assert.match(txt, /ศธ 04xxx\/99/); assert.match(txt, /จำหน่ายสินค้าได้ทั้งสิ้น 15 ชิ้น เป็นเงิน 150.00 บาท/);
   assert.match(txt, /เงินสด 100.00 บาท เงินโอน 0.00 บาท และเงินเชื่อ 50.00 บาท/); assert.match(txt, /สินค้าคงเหลือ 1 รายการ 85 ชิ้น/);
   assert.match(txt, /ตารางที่ 1/); assert.match(txt, /นางสาวตัวอย่าง ทดสอบ/);
   assert.equal(await page.locator('.modal .rpage').count(), 2);
-  await page.click('#pp'); assert.equal(await page.evaluate(() => window.__printed), 1);
+  const pr0 = await page.evaluate(() => window.__printed); await page.click('#pp'); assert.equal(await page.evaluate(() => window.__printed), pr0 + 1);
   assert.equal(await page.locator('#print-area .rpage').count(), 2);
   await page.emulateMedia({ media: 'print' });
   await page.evaluate(() => document.body.classList.add('print-report'));
@@ -65,7 +84,9 @@ env.call('user.save', { name: 'แคชเชียร์', role: 'cashier', pi
   assert.equal(await page.locator('.modal .rpage').count(), 3); assert.match(await page.textContent('.modal'), /รายการสินค้าละเอียดรายชิ้น/);
   // ค่าเริ่มต้นจำได้เมื่อโหลดใหม่
   const p2 = await open(env.adminPin); await p2.click('.nav button[data-v="reports"]'); await p2.waitForSelector('#rprev');
-  assert.equal(await p2.inputValue('input[data-f="doc_no"]'), 'ศธ 04xxx/99');
+  assert.equal(await p2.inputValue('input[data-f="reporter_name"]'), 'นางสาวตัวอย่าง ทดสอบ', 'ระบบจำชื่อผู้รายงาน');
+  assert.equal(await p2.inputValue('input[data-f="doc_no"]'), '', 'ช่องเลขที่ว่าง = ออกอัตโนมัติ');
+  await p2.waitForSelector('#crestx'); // ตราครุฑจำไว้ฝั่งเซิร์ฟเวอร์ ไม่ต้องอัปซ้ำ
   // พนักงานขายไม่เห็นเมนูรายงาน
   const cp = await open('4321'); assert.equal(await cp.locator('.nav button[data-v="reports"]').count(), 0);
 

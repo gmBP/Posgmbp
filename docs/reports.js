@@ -19,11 +19,11 @@
     return {
       shopId: S.shopId, period: 'month', year: acYear(), term: '1', from: today().slice(0, 8) + '01', to: today(), cats: {},
       incl: { cover: true, tables: true, stock: true, detail: false },
-      f: { unit_line: ((S.settings.school_name || '') + ' ' + (shop.name || '')).trim(), doc_no: '', subject: 'รายงานสรุปผลการจำหน่ายสินค้าและสินค้าคงเหลือ',
+      f: { doc_prefix: 'บท.', unit_line: ((S.settings.school_name || '') + ' ' + (shop.name || '')).trim(), doc_no: '', subject: 'รายงานสรุปผลการจำหน่ายสินค้าและสินค้าคงเหลือ',
         to_line: 'ผู้อำนวยการโรงเรียน' + (S.settings.school_name ? S.settings.school_name.replace(/^โรงเรียน/, '') : ''), reporter_name: '', approver_label: 'ความเห็นผู้อำนวยการ', approver_name: '',
         approver_position: 'ผู้อำนวยการโรงเรียน' + (S.settings.school_name ? S.settings.school_name.replace(/^โรงเรียน/, '') : '') },
-      reviewers: [{ label: 'ความเห็นหัวหน้างานสำนักงาน', name: '' }, { label: 'ความเห็นรองผู้อำนวยการกลุ่มบริหารทั่วไป', name: '' }],
-      terms: {}, loaded: false
+      reviewers: [{ label: 'ความเห็นหัวหน้างานสำนักงาน', name: '' }, { label: 'ความเห็นรองผู้อำนวยการกลุ่มบริหารทั่วไป', name: '' }, { label: 'ความเห็นหัวหน้างานการเงิน', name: '' }, { label: 'ความเห็นรองผู้อำนวยการกลุ่มบริหารงบประมาณ', name: '' }],
+      terms: {}, loaded: false, crest: '', lastNo: 0, acYear: 0, issued: null
     };
   }
 
@@ -33,9 +33,9 @@
     $('#main').innerHTML = '<div class="muted">กำลังโหลด...</div>';
     if (R.loaded) return draw();
     U().api('report.config', { shop_id: S.shopId }).then(function (c) {
-      R.terms = c.terms || {}; R.loaded = true;
+      R.terms = c.terms || {}; R.loaded = true; R.crest = c.crest || ''; R.lastNo = c.last_no || 0; R.acYear = c.ac_year || acYear();
       if (c.defaults) {
-        Object.keys(c.defaults).forEach(function (k) { if (k !== 'reviewers') R.f[k] = c.defaults[k]; });
+        Object.keys(c.defaults).forEach(function (k) { if (k !== 'reviewers' && k !== 'doc_no') R.f[k] = c.defaults[k]; });
         if (c.defaults.reviewers && c.defaults.reviewers.length) R.reviewers = c.defaults.reviewers;
       }
       draw();
@@ -68,15 +68,17 @@
         (hasTerm ? '' : '<div class="muted">ยังไม่ได้ตั้งวันเริ่ม-สิ้นสุดภาคเรียนของปี ' + R.year + (U().isAdmin() ? ' <button class="btn line sm" id="tset">ตั้งภาคเรียน</button>' : ' ให้ผู้ดูแลระบบตั้งที่เมนู "ข้อมูลโรงเรียน"') + '</div>') : '') +
       '<div class="row2"><div class="fld"><label>ตั้งแต่วันที่</label><input type="date" id="rf" value="' + R.from + '"></div><div class="fld"><label>ถึงวันที่</label><input type="date" id="rto" value="' + R.to + '"></div></div>' +
       '<div class="fld"><label>ประเภทสินค้า (ไม่เลือก = ทั้งหมด)</label><div class="bar">' + S.cats.filter(function (c) { return c.active; }).map(function (c) { return '<label class="chk"><input type="checkbox" data-c="' + esc(c.id) + '"' + (R.cats[c.id] ? ' checked' : '') + '> ' + esc(c.name) + '</label>'; }).join('') + '</div></div>' +
-      '<div class="muted" style="margin:10px 0 6px">2. ข้อความในหนังสือ</div>' + fld('unit_line', 'ส่วนราชการ') + fld('doc_no', 'ที่ (เลขที่หนังสือ)', 'เช่น ศธ 04xxx/xx') + fld('subject', 'เรื่อง') + fld('to_line', 'เรียน') +
+      '<div class="muted" style="margin:10px 0 6px">2. ข้อความในหนังสือ</div>' + fld('unit_line', 'ส่วนราชการ') + '<div class="row2">' + fld('doc_prefix', 'อักษรนำเลขที่', 'เช่น บท.') + '<div class="fld"><label>เลขที่ล่าสุดที่ใช้แล้ว</label><div class="bar" style="margin:0"><input value="' + R.lastNo + '" disabled><button class="btn line sm" id="seqset">ตั้งเลข</button></div></div></div>' + fld('doc_no', 'ที่ (เลขที่หนังสือ)', 'เว้นว่าง = ออกเลขให้อัตโนมัติ ฉบับนี้จะเป็น ' + docNoLocal()) + fld('subject', 'เรื่อง') + fld('to_line', 'เรียน') +
       '<div class="muted" style="margin:10px 0 6px">3. สิ่งที่ใส่ในรายงาน</div><div class="bar">' + [['cover', 'ใบปะหน้า (บันทึกข้อความ)'], ['tables', 'ตารางสรุปจำนวนและยอดเงิน'], ['stock', 'สินค้าคงเหลือ'], ['detail', 'รายการสินค้าละเอียดรายชิ้น']].map(function (x) {
         return '<label class="chk"><input type="checkbox" data-i="' + x[0] + '"' + (R.incl[x[0]] ? ' checked' : '') + '> ' + x[1] + '</label>'; }).join('') + '</div>' +
       '<div class="muted" style="margin:10px 0 6px">4. ผู้รายงานและผู้ลงนาม</div>' + fld('reporter_name', 'ผู้รายงาน (ชื่อ-สกุล)') +
       '<div id="rv"></div><button class="btn line sm" id="radd">+ เพิ่มผู้ให้ความเห็น</button>' +
       '<div class="row2" style="margin-top:8px">' + fld('approver_label', 'ช่องความเห็นสุดท้าย') + fld('approver_name', 'ผู้อนุมัติ/รับทราบ (ชื่อ-สกุล)') + '</div>' + fld('approver_position', 'ตำแหน่งผู้อนุมัติ') +
-      '<div class="muted">บันทึกเป็นค่าเริ่มต้นของหน่วยงานได้ ครั้งหน้าไม่ต้องกรอกใหม่</div>' +
-      '<div class="bar" style="margin-top:8px"><label class="chk">ตราครุฑ: <input type="file" id="crest" accept="image/*"></label></div>' +
-      '<div class="err" id="rerr"></div><div class="acts"><button class="btn line" id="rsave">บันทึกเป็นค่าเริ่มต้น</button><button class="btn line" id="rprev">ดูตัวอย่าง</button><button class="btn" id="rprint">พิมพ์ / บันทึกเป็น PDF</button></div></div>';
+      '<div class="muted">ระบบจำข้อความและชื่อผู้ลงนามไว้ให้อัตโนมัติทุกครั้งที่ดูตัวอย่างหรือพิมพ์ ครั้งหน้าไม่ต้องกรอกใหม่</div>' +
+      '<div class="bar" style="margin-top:8px">' + (R.crest ? '<img src="' + R.crest + '" style="height:48px;border:1px solid var(--line);border-radius:6px;background:#fff">' : '<span class="muted">ยังไม่มีตราครุฑ</span>') +
+      '<label class="btn line sm" style="cursor:pointer">' + (R.crest ? 'เปลี่ยนตราครุฑ' : 'อัปโหลดตราครุฑ') + '<input type="file" id="crest" accept="image/png,image/jpeg" hidden></label>' + (R.crest ? '<button class="btn line sm" id="crestx">ลบ</button>' : '') + '</div>' +
+      '<div class="muted">อัปโหลดครั้งเดียว ใช้ร่วมกันทุกเครื่อง</div>' +
+      '<div class="err" id="rerr"></div><div class="acts"><button class="btn line" id="rprev">ดูตัวอย่าง</button><button class="btn" id="rprint">พิมพ์ / บันทึกเป็น PDF</button></div></div>';
     $('#main').querySelectorAll('button[data-p]').forEach(function (b) { b.onclick = function () { R.period = b.dataset.p; applyPeriod(); draw(); }; });
     if ($('#ry')) $('#ry').onchange = function (e) { R.year = Number(e.target.value) || R.year; applyPeriod(); draw(); };
     if ($('#rt')) $('#rt').onchange = function (e) { R.term = e.target.value; applyPeriod(); draw(); };
@@ -88,16 +90,17 @@
     $('#main').querySelectorAll('input[data-i]').forEach(function (i) { i.onchange = function () { R.incl[i.dataset.i] = i.checked; }; });
     drawReviewers();
     $('#radd').onclick = function () { if (R.reviewers.length < 6) { R.reviewers.push({ label: 'ความเห็น', name: '' }); drawReviewers(); } };
+    $('#seqset').onclick = seqForm;
     $('#crest').onchange = function (e) {
       var f = e.target.files[0]; if (!f) return;
-      var rd = new FileReader(); rd.onload = function () { try { localStorage.setItem('pos_crest', rd.result); U().toast('ตั้งตราครุฑแล้ว (เก็บในเครื่องนี้)'); } catch (x) { U().toast('รูปใหญ่เกินไป ลองรูปที่เล็กลง'); } }; rd.readAsDataURL(f);
+      shrink(f, function (err, url) {
+        if (err) return U().toast(err);
+        U().api('report.crest', { image: url }).then(function (r) { R.crest = r.crest; U().toast('ตั้งตราครุฑแล้ว ใช้ร่วมกันทุกเครื่อง'); draw(); }, U().fail);
+      });
     };
-    $('#rsave').onclick = function () {
-      var d = {}; Object.keys(R.f).forEach(function (k) { d[k] = R.f[k]; }); d.reviewers = R.reviewers;
-      U().api('report.defaults', { shop_id: R.shopId, defaults: d }).then(function () { U().toast('บันทึกเป็นค่าเริ่มต้นแล้ว'); }, function (e) { $('#rerr').textContent = e.message; });
-    };
-    $('#rprev').onclick = function () { run(function (html) { preview(html); }); };
-    $('#rprint').onclick = function () { run(function (html) { printHtml(html); }); };
+    if ($('#crestx')) $('#crestx').onclick = function () { U().api('report.crest', { image: '' }).then(function () { R.crest = ''; draw(); }, U().fail); };
+    $('#rprev').onclick = function () { run(false, function (html) { preview(html); }); };
+    $('#rprint').onclick = function () { run(true, function (html) { printHtml(html); }); };
   }
 
   function drawReviewers() {
@@ -123,22 +126,71 @@
     };
   }
 
-  function run(cb) {
+  function docNoLocal(n) {
+    var yr = R.acYear || acYear(), p = R.f.doc_prefix;
+    return (p ? p + ' ' : '') + ('0' + (n || R.lastNo + 1)).slice(-2) + '/' + String(yr).slice(-2);
+  }
+  /** ย่อรูปตราครุฑให้เล็กพอเก็บในชีต (สูงไม่เกิน 128 พิกเซล ไม่เกิน ~45,000 ตัวอักษร) */
+  function shrink(file, cb) {
+    var rd = new FileReader();
+    rd.onerror = function () { cb('อ่านรูปไม่ได้'); };
+    rd.onload = function () {
+      var img = new Image();
+      img.onerror = function () { cb('ไฟล์นี้ไม่ใช่รูปภาพ'); };
+      img.onload = function () {
+        var sizes = [128, 96, 72, 56];
+        for (var i = 0; i < sizes.length; i++) {
+          var sc = Math.min(1, sizes[i] / img.height, sizes[i] / img.width), cv = document.createElement('canvas');
+          cv.width = Math.max(1, Math.round(img.width * sc)); cv.height = Math.max(1, Math.round(img.height * sc));
+          cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+          var url = cv.toDataURL('image/png');
+          if (url.length <= 45000) return cb(null, url);
+        }
+        cb('รูปซับซ้อนเกินไป ลองรูปตราครุฑที่เรียบกว่านี้');
+      };
+      img.src = rd.result;
+    };
+    rd.readAsDataURL(file);
+  }
+  function seqForm() {
+    var m = U().modal('<h2>ตั้งเลขที่หนังสือล่าสุด</h2><div class="muted">ใส่เลขล่าสุดที่ออกไปแล้วในปีการศึกษา ' + (R.acYear || acYear()) + ' (เช่น เคยออกไป 5 ฉบับ ให้ใส่ 5 ฉบับต่อไปจะเป็น ' + docNoLocal(6) + ')</div>' +
+      '<div class="fld"><input id="sq0" type="number" min="0" max="99" value="' + R.lastNo + '"></div><div class="err" id="serr"></div><div class="acts"><button class="btn line" id="cancel">ยกเลิก</button><button class="btn" id="ok">บันทึก</button></div>');
+    U().$('#cancel', m).onclick = function () { m.remove(); };
+    U().$('#ok', m).onclick = function () {
+      U().api('report.setSeq', { shop_id: R.shopId, last: U().$('#sq0', m).value }).then(function (c) { R.lastNo = c.last_no; R.issued = null; m.remove(); draw(); }, function (e) { U().$('#serr', m).textContent = e.message; });
+    };
+  }
+  function saveDefaults() {
+    var d = {}; Object.keys(R.f).forEach(function (k) { if (k !== 'doc_no') d[k] = R.f[k]; }); d.reviewers = R.reviewers;
+    return U().api('report.defaults', { shop_id: R.shopId, defaults: d });
+  }
+  function signature(ids) { return JSON.stringify([R.from, R.to, ids, R.incl, R.f, R.reviewers]); }
+
+  /** ดูตัวอย่าง: แสดงเลขถัดไปโดยไม่ใช้เลข / พิมพ์จริง: ออกเลขอัตโนมัติ (ถ้าไม่ได้พิมพ์เลขเอง) แล้วใช้เลขเดิมซ้ำถ้าพิมพ์ฉบับเดิมอีกครั้ง */
+  function run(forPrint, cb) {
     var ids = Object.keys(R.cats).filter(function (k) { return R.cats[k]; });
     if (!R.from || !R.to || R.from > R.to) return U().toast('เลือกช่วงวันที่ให้ถูกต้อง');
     if (!R.incl.cover && !R.incl.tables && !R.incl.stock && !R.incl.detail) return U().toast('เลือกอย่างน้อย 1 อย่างที่จะใส่ในรายงาน');
-    U().api('report.data', { shop_id: R.shopId, from: R.from, to: R.to, category_ids: ids }).then(function (d) { cb(build(d)); }, U().fail);
+    var manual = String(R.f.doc_no || '').trim(), sig = signature(ids);
+    saveDefaults().then(function () {                        // จำข้อความและชื่อไว้ก่อน (รวมอักษรนำเลขที่ ให้ออกเลขตรงกับที่เห็น)
+      if (manual) return manual;
+      if (!forPrint) return docNoLocal();
+      if (R.issued && R.issued.sig === sig) return R.issued.no;
+      return U().api('report.issue', { shop_id: R.shopId }).then(function (r) { R.issued = { sig: sig, no: r.doc_no }; R.lastNo = r.n; U().toast('ออกเลขที่ ' + r.doc_no); return r.doc_no; });
+    }).then(function (no) {
+      R.docNo = no;
+      return U().api('report.data', { shop_id: R.shopId, from: R.from, to: R.to, category_ids: ids });
+    }).then(function (d) { cb(build(d)); }, U().fail);
   }
 
   // ---------- สร้างหน้ากระดาษ A4 ----------
   var PAGE = 'width:794px;height:1123px;box-sizing:border-box;background:#fff;color:#000;font-family:Sarabun,\'IBM Plex Sans Thai\',system-ui,sans-serif;font-size:21px;line-height:1.35;padding:72px 76px 56px 113px;display:flex;flex-direction:column;gap:10px;overflow:hidden;position:relative;page:report;break-after:page';
   function sign(label, name, role, w) {
-    return '<div style="' + (w ? 'margin-left:auto;width:' + w + 'px;' : '') + 'text-align:center;display:flex;flex-direction:column;gap:2px"><div style="margin-top:10px;font-size:16px">ลงชื่อ ......................................</div>' +
-      '<div style="font-size:16px">( ' + (name ? esc(name) : '&nbsp;'.repeat(18)) + ' )</div>' + (role ? '<div style="font-size:16px">' + esc(role) + '</div>' : '') + '</div>';
+    return '<div style="' + (w ? 'margin-left:auto;width:' + w + 'px;' : '') + 'text-align:center;display:flex;flex-direction:column;gap:2px"><div style="margin-top:10px;font-size:12px">ลงชื่อ ......................................</div>' +
+      '<div style="font-size:12px">( ' + (name ? esc(name) : '&nbsp;'.repeat(18)) + ' )</div>' + (role ? '<div style="font-size:12px">' + esc(role) + '</div>' : '') + '</div>';
   }
   function cover(d) {
-    var f = R.f, t = d.totals, m = d.by_method, st = d.stock_totals, crest = '';
-    try { crest = localStorage.getItem('pos_crest') || ''; } catch (e) { crest = ''; }
+    var f = R.f, t = d.totals, m = d.by_method, st = d.stock_totals, crest = R.crest || '';
     var li = ['1. จำหน่ายสินค้าได้ทั้งสิ้น ' + int(t.qty) + ' ชิ้น เป็นเงิน ' + money(t.amount) + ' บาท',
       '2. รับชำระเป็นเงินสด ' + money(m.cash) + ' บาท เงินโอน ' + money(m.transfer) + ' บาท และเงินเชื่อ ' + money(m.credit) + ' บาท'];
     if (R.incl.stock) li.push('3. สินค้าคงเหลือ ' + int(st.items) + ' รายการ ' + int(st.qty) + ' ชิ้น มูลค่าตามราคาขาย ' + money(st.value) + ' บาท');
@@ -146,20 +198,20 @@
     var rows = [];
     for (var i = 0; i < R.reviewers.length; i += 2) rows.push(R.reviewers.slice(i, i + 2));
     var box = function (r) {
-      return '<div style="flex:1;min-width:0;text-align:center;display:flex;flex-direction:column;gap:2px"><div style="text-align:left;font-weight:700;font-size:16px">' + esc(r.label) + '</div><div style="text-align:left;font-size:16px;overflow:hidden;white-space:nowrap">' + '.'.repeat(80) + '</div>' +
-        '<div style="margin-top:10px;font-size:16px">ลงชื่อ ......................................</div><div style="font-size:16px">( ' + (r.name ? esc(r.name) : '&nbsp;'.repeat(18)) + ' )</div><div style="font-size:16px">วันที่.................................................</div></div>';
+      return '<div style="flex:1;min-width:0;text-align:center;display:flex;flex-direction:column;gap:2px"><div style="text-align:left;font-weight:700;font-size:12px">' + esc(r.label) + '</div><div style="text-align:left;font-size:12px;overflow:hidden;white-space:nowrap">' + '.'.repeat(130) + '</div>' +
+        '<div style="margin-top:10px;font-size:12px">ลงชื่อ ......................................</div><div style="font-size:12px">( ' + (r.name ? esc(r.name) : '&nbsp;'.repeat(18)) + ' )</div><div style="font-size:12px">วันที่.................................................</div></div>';
     };
     return '<div class="rpage" style="' + PAGE + '"><div style="display:flex;align-items:center;justify-content:space-between">' +
-      (crest ? '<img src="' + crest + '" style="width:64px;height:64px;object-fit:contain">' : '<div style="width:64px;height:64px"></div>') + '<div style="font-size:20px;font-weight:700">บันทึกข้อความ</div><div style="width:64px"></div></div>' +
-      '<div style="font-size:16px"><b>ส่วนราชการ</b> ' + esc(f.unit_line) + '</div>' +
-      '<div style="display:flex;justify-content:space-between;font-size:16px"><span><b>ที่</b> ' + (f.doc_no ? esc(f.doc_no) : '') + '</span><span><b>วันที่</b> ' + thDate(today()) + '</span></div>' +
-      '<div style="border-bottom:1px solid #000;padding-bottom:8px;font-size:16px"><b>เรื่อง</b> ' + esc(f.subject) + '</div><div style="font-size:16px"><b>เรียน</b> ' + esc(f.to_line) + '</div>' +
-      '<p style="margin:6px 0 0;text-indent:56px;text-align:justify;font-size:16px">ตามที่ ' + esc(unit) + ' ได้ดำเนินการจำหน่ายสินค้าให้แก่ครูและนักเรียน ข้าพเจ้าขอรายงานสรุปผลการดำเนินงานระหว่างวันที่ ' + thDate(d.from) + ' ถึงวันที่ ' + thDate(d.to) + (R.incl.tables ? ' ดังรายละเอียดตามตารางแนบ' : '') + ' โดยสรุปได้ดังนี้</p>' +
-      li.map(function (x) { return '<div style="padding-left:56px;font-size:16px">' + x + '</div>'; }).join('') +
-      '<p style="margin:6px 0 0;text-indent:56px;font-size:16px">จึงเรียนมาเพื่อโปรดทราบ</p>' +
-      '<div style="margin-top:28px;margin-left:300px;display:flex;flex-direction:column;gap:2px;text-align:center"><div style="font-size:16px">ลงชื่อ ..............................................</div><div style="font-size:16px">( ' + (f.reporter_name ? esc(f.reporter_name) : '&nbsp;'.repeat(18)) + ' )</div><div style="font-size:16px">ผู้รายงาน</div></div>' +
+      (crest ? '<img src="' + crest + '" style="width:64px;height:64px;object-fit:contain">' : '<div style="width:64px;height:64px"></div>') + '<div style="font-size:18px;font-weight:700">บันทึกข้อความ</div><div style="width:64px"></div></div>' +
+      '<div style="font-size:12px"><b>ส่วนราชการ</b> ' + esc(f.unit_line) + '</div>' +
+      '<div style="display:flex;justify-content:space-between;font-size:12px"><span><b>ที่</b> ' + esc(R.docNo || '') + '</span><span><b>วันที่</b> ' + thDate(today()) + '</span></div>' +
+      '<div style="border-bottom:1px solid #000;padding-bottom:8px;font-size:12px"><b>เรื่อง</b> ' + esc(f.subject) + '</div><div style="font-size:12px"><b>เรียน</b> ' + esc(f.to_line) + '</div>' +
+      '<p style="margin:6px 0 0;text-indent:56px;text-align:justify;font-size:12px">ตามที่ ' + esc(unit) + ' ได้ดำเนินการจำหน่ายสินค้าให้แก่ครูและนักเรียน ข้าพเจ้าขอรายงานสรุปผลการดำเนินงานระหว่างวันที่ ' + thDate(d.from) + ' ถึงวันที่ ' + thDate(d.to) + (R.incl.tables ? ' ดังรายละเอียดตามตารางแนบ' : '') + ' โดยสรุปได้ดังนี้</p>' +
+      li.map(function (x) { return '<div style="padding-left:56px;font-size:12px">' + x + '</div>'; }).join('') +
+      '<p style="margin:6px 0 0;text-indent:56px;font-size:12px">จึงเรียนมาเพื่อโปรดทราบ</p>' +
+      '<div style="margin-top:28px;margin-left:300px;display:flex;flex-direction:column;gap:2px;text-align:center"><div style="font-size:12px">ลงชื่อ ..............................................</div><div style="font-size:12px">( ' + (f.reporter_name ? esc(f.reporter_name) : '&nbsp;'.repeat(18)) + ' )</div><div style="font-size:12px">ผู้รายงาน</div></div>' +
       rows.map(function (r) { return '<div style="margin-top:auto;display:flex;gap:24px;padding-top:16px">' + r.map(box).join('') + (r.length === 1 ? '<div style="flex:1"></div>' : '') + '</div>'; }).join('') +
-      '<div style="margin-top:auto;display:flex;flex-direction:column;gap:2px;padding-top:16px"><div style="font-weight:700;font-size:16px">' + esc(f.approver_label) + '</div><div style="font-size:16px;overflow:hidden;white-space:nowrap">' + '.'.repeat(140) + '</div>' +
+      '<div style="margin-top:auto;display:flex;flex-direction:column;gap:2px;padding-top:16px"><div style="font-weight:700;font-size:12px">' + esc(f.approver_label) + '</div><div style="font-size:12px;overflow:hidden;white-space:nowrap">' + '.'.repeat(230) + '</div>' +
       sign('', f.approver_name, f.approver_position, 299) + '</div></div>';
   }
   var TH = 'padding:6px 10px;border:1px solid #000;background:#F2F2F2;font-weight:700', TD = 'padding:6px 10px;border:1px solid #000';

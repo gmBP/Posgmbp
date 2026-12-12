@@ -9,11 +9,63 @@ function getJsonSetting_(key) {
   try { var v = JSON.parse(getSettings_()[key] || '{}'); return v && typeof v === 'object' ? v : {}; } catch (e) { return {}; }
 }
 
-/** ภาคเรียนและค่าเริ่มต้นของแบบรายงาน: { terms: {"2569":{"1":{from,to},"2":{from,to}}}, defaults: {...}|null } */
+/** ปีการศึกษา (พ.ศ.) ตามวันนี้ ปีการศึกษาเริ่มพฤษภาคม */
+function acYear_() {
+  var n = nowIso_();
+  return Number(n.slice(0, 4)) + 543 - (Number(n.slice(5, 7)) < 5 ? 1 : 0);
+}
+function docNo_(prefix, n, year) {
+  return (prefix ? prefix + ' ' : '') + ('0' + n).slice(-2) + '/' + String(year).slice(-2);
+}
+function lastSeq_(shopId, year) {
+  var o = getJsonSetting_('report_seq');
+  return Number((o[shopId] || {})[String(year)]) || 0;
+}
+
+/** ภาคเรียน ค่าเริ่มต้นของแบบรายงาน ตราครุฑ และเลขที่หนังสือถัดไป */
 function reportConfig_(user, d) {
   d = d || {};
   requireShop_(user, d.shop_id);
-  return { terms: getJsonSetting_('term_dates'), defaults: getJsonSetting_('report_defaults')[d.shop_id] || null };
+  var defaults = getJsonSetting_('report_defaults')[d.shop_id] || null, year = acYear_();
+  var prefix = defaults && defaults.doc_prefix !== undefined ? defaults.doc_prefix : 'บท.';
+  return { terms: getJsonSetting_('term_dates'), defaults: defaults, crest: getSettings_().report_crest || '',
+    ac_year: year, last_no: lastSeq_(d.shop_id, year), next_doc_no: docNo_(prefix, lastSeq_(d.shop_id, year) + 1, year) };
+}
+
+/** ออกเลขที่หนังสือถัดไปของหน่วยงานในปีการศึกษานี้ เช่น "บท. 01/69" (เรียกตอนพิมพ์จริง) */
+function reportIssue_(user, d) {
+  d = d || {};
+  requireShop_(user, d.shop_id);
+  var year = acYear_(), all = getJsonSetting_('report_seq');
+  var defaults = getJsonSetting_('report_defaults')[d.shop_id] || {};
+  var n = lastSeq_(d.shop_id, year) + 1;
+  if (n > 99) throw ApiError_('BAD_REQUEST', 'เลขที่หนังสือเกิน 99 ในปีนี้ ตั้งเลขใหม่ได้ที่ "ตั้งเลขล่าสุด"');
+  all[d.shop_id] = all[d.shop_id] || {}; all[d.shop_id][String(year)] = n;
+  setSetting_('report_seq', JSON.stringify(all));
+  audit_(user, 'report.issue', d.shop_id, { no: n, year: year });
+  return { n: n, ac_year: year, doc_no: docNo_(defaults.doc_prefix !== undefined ? defaults.doc_prefix : 'บท.', n, year) };
+}
+
+/** ตั้งเลขล่าสุดที่ใช้ไปแล้ว (เช่น เริ่มใช้ระบบกลางปีที่เคยออกเลขไปแล้ว 5 ฉบับ ให้ใส่ 5) */
+function reportSetSeq_(user, d) {
+  d = d || {};
+  requireShop_(user, d.shop_id);
+  var last = Number(d.last);
+  if (isNaN(last) || last < 0 || last > 99 || Math.floor(last) !== last) throw ApiError_('BAD_REQUEST', 'เลขล่าสุดต้องเป็นจำนวนเต็ม 0-99');
+  var year = acYear_(), all = getJsonSetting_('report_seq');
+  all[d.shop_id] = all[d.shop_id] || {}; all[d.shop_id][String(year)] = last;
+  setSetting_('report_seq', JSON.stringify(all));
+  audit_(user, 'report.setseq', d.shop_id, { last: last, year: year });
+  return reportConfig_(user, d);
+}
+
+/** ตราครุฑ (อัปครั้งเดียว ใช้ร่วมกันทุกเครื่อง/ทุกหน่วยงาน) d = { image: "data:image/png;base64,..." | "" } */
+function reportCrestSave_(user, d) {
+  var img = String((d && d.image) || '');
+  if (img && (!/^data:image\/(png|jpeg);base64,[A-Za-z0-9+\/=]+$/.test(img) || img.length > 48000)) throw ApiError_('BAD_REQUEST', 'รูปตราครุฑต้องเป็น PNG/JPEG ขนาดเล็ก');
+  setSetting_('report_crest', img);
+  audit_(user, 'report.crest', '', { size: img.length });
+  return { crest: img };
 }
 
 /** d = { terms: { "2569": { "1": {from,to}, "2": {from,to} } } } (ผู้ดูแลระบบ) */
@@ -34,7 +86,7 @@ function reportTermsSave_(user, d) {
   return out;
 }
 
-var REPORT_TEXT_FIELDS = ['unit_line', 'doc_no', 'subject', 'to_line', 'reporter_name', 'reporter_label', 'approver_label', 'approver_name', 'approver_position'];
+var REPORT_TEXT_FIELDS = ['unit_line', 'doc_prefix', 'subject', 'to_line', 'reporter_name', 'reporter_label', 'approver_label', 'approver_name', 'approver_position'];
 
 /** บันทึกค่าเริ่มต้นของหน่วยงาน (ข้อความหัวหนังสือและผู้ลงนาม) ครั้งหน้าไม่ต้องกรอกใหม่ */
 function reportDefaultsSave_(user, d) {

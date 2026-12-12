@@ -58,11 +58,46 @@ test('ตั้งค่ารายงาน: ภาคเรียน (ผู�
   assert.equal(env.call('report.terms', { terms }, env.token).ok, true);
   assert.equal(env.call('report.terms', { terms: { 2569: { 1: { from: '2026-10-10', to: '2026-05-15' } } } }, env.token).error.code, 'BAD_REQUEST');
   assert.equal(env.call('report.terms', { terms: { abc: {} } }, env.token).error.code, 'BAD_REQUEST');
-  const saved = env.call('report.defaults', { shop_id: shop, defaults: { doc_no: 'ศธ 04', reviewers: [{ label: 'หัวหน้างาน', name: 'นาย ก' }], evil: 'x' } }, env.token).data;
-  assert.equal(saved.doc_no, 'ศธ 04'); assert.equal(saved.evil, undefined);
+  const saved = env.call('report.defaults', { shop_id: shop, defaults: { doc_prefix: 'ศธ 04', reviewers: [{ label: 'หัวหน้างาน', name: 'นาย ก' }], evil: 'x' } }, env.token).data;
+  assert.equal(saved.doc_prefix, 'ศธ 04'); assert.equal(saved.evil, undefined);
   const cfg = env.call('report.config', { shop_id: shop }, env.token).data;
   assert.equal(cfg.terms['2569']['1'].from, '2026-05-15'); assert.equal(cfg.defaults.reviewers[0].name, 'นาย ก');
   env.call('user.save', { name: 'แคชเชียร์', role: 'cashier', pin: '4321', shop_ids: [shop] }, env.token);
   const t = env.call('login', { pin: '4321' }).data.token;
   for (const a of ['report.config', 'report.data', 'report.defaults', 'report.terms']) assert.equal(env.call(a, { shop_id: shop, from: '2026-01-01', to: '2026-01-02' }, t).error.code, 'FORBIDDEN', a);
+});
+
+test('เลขที่หนังสืออัตโนมัติ บท. 01/69 รันต่อเนื่องต่อหน่วยงานต่อปีการศึกษา ตั้งเลขล่าสุดได้', () => {
+  const { env, shop } = setup();
+  const n = new Date(Date.now() + 7 * 3600e3), yy = String(n.getUTCFullYear() + 543 - (n.getUTCMonth() + 1 < 5 ? 1 : 0)).slice(-2);
+  const cfg = () => env.call('report.config', { shop_id: shop }, env.token).data;
+  assert.equal(cfg().next_doc_no, 'บท. 01/' + yy); assert.equal(cfg().last_no, 0);
+  assert.equal(env.call('report.issue', { shop_id: shop }, env.token).data.doc_no, 'บท. 01/' + yy);
+  assert.equal(env.call('report.issue', { shop_id: shop }, env.token).data.doc_no, 'บท. 02/' + yy);
+  assert.equal(cfg().next_doc_no, 'บท. 03/' + yy, 'ดูเลขถัดไปโดยไม่ใช้เลข');
+  assert.equal(cfg().next_doc_no, 'บท. 03/' + yy);
+  assert.equal(env.call('report.setSeq', { shop_id: shop, last: 9 }, env.token).data.next_doc_no, 'บท. 10/' + yy);
+  assert.equal(env.call('report.setSeq', { shop_id: shop, last: 100 }, env.token).error.code, 'BAD_REQUEST');
+  env.call('report.setSeq', { shop_id: shop, last: 99 }, env.token);
+  assert.equal(env.call('report.issue', { shop_id: shop }, env.token).error.code, 'BAD_REQUEST');
+  env.call('report.setSeq', { shop_id: shop, last: 0 }, env.token);
+  env.call('report.defaults', { shop_id: shop, defaults: { doc_prefix: 'ศธ' } }, env.token);
+  assert.equal(env.call('report.issue', { shop_id: shop }, env.token).data.doc_no, 'ศธ 01/' + yy);
+  env.call('report.defaults', { shop_id: shop, defaults: { doc_prefix: '' } }, env.token);
+  assert.equal(env.call('report.issue', { shop_id: shop }, env.token).data.doc_no, '02/' + yy);
+});
+
+test('ตราครุฑ: อัปครั้งเดียว ทุกคนที่ออกรายงานเห็นเหมือนกัน ตรวจรูปแบบและขนาด ลบได้', () => {
+  const { env, shop } = setup();
+  const img = 'data:image/png;base64,' + Buffer.from('fakepng').toString('base64');
+  assert.equal(env.call('report.crest', { image: img }, env.token).ok, true);
+  assert.equal(env.call('report.config', { shop_id: shop }, env.token).data.crest, img);
+  for (const bad of ['http://evil/x.png', 'data:text/html;base64,AAAA', 'data:image/png;base64,' + 'A'.repeat(48000), 'data:image/svg+xml;base64,AAAA'])
+    assert.equal(env.call('report.crest', { image: bad }, env.token).error.code, 'BAD_REQUEST', bad.slice(0, 30));
+  assert.equal(env.call('report.config', { shop_id: shop }, env.token).data.crest, img, 'ค่าเดิมไม่หาย');
+  env.call('report.crest', { image: '' }, env.token);
+  assert.equal(env.call('report.config', { shop_id: shop }, env.token).data.crest, '');
+  env.call('user.save', { name: 'แคชเชียร์', role: 'cashier', pin: '4321', shop_ids: [shop] }, env.token);
+  const t = env.call('login', { pin: '4321' }).data.token;
+  for (const a of ['report.issue', 'report.setSeq', 'report.crest']) assert.equal(env.call(a, { shop_id: shop, image: img, last: 1 }, t).error.code, 'FORBIDDEN', a);
 });
