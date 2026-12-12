@@ -12,7 +12,8 @@
   function fmtTime(iso) { iso = String(iso || ''); return iso.slice(8, 10) + '/' + iso.slice(5, 7) + '/' + (Number(iso.slice(0, 4)) + 543) + ' ' + iso.slice(11, 16); }
   function today() { var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
 
-  function priceOf(p) { return C.cust && C.cust.type === 'teacher' ? p.price_teacher : p.price_student; }
+  function opts() { return U().shopOpts(); }
+  function priceOf(p) { return opts().split_prices && C.cust && C.cust.type === 'teacher' ? p.price_teacher : p.price_student; }
   function prod(id) { return U().S.products.filter(function (p) { return p.id === id; })[0]; }
   function total() { return C.lines.reduce(function (t, l) { var p = prod(l.product_id); return t + (p ? priceOf(p) * l.qty : 0); }, 0); }
   function count() { return C.lines.reduce(function (t, l) { return t + l.qty; }, 0); }
@@ -44,7 +45,7 @@
     if (!list.length) { el.innerHTML = '<div class="card muted">' + (S.products.length ? 'ไม่พบสินค้า' : 'ยังไม่มีสินค้า ให้เพิ่มในเมนูสินค้าก่อน') + '</div>'; return; }
     el.innerHTML = '<div class="grid">' + list.map(function (p) {
       var inCart = C.lines.filter(function (l) { return l.product_id === p.id; })[0];
-      var out = !p.no_stock && p.stock <= 0;
+      var out = !p.no_stock && !opts().allow_negative && p.stock <= 0;
       return '<button class="pt' + (out ? ' off' : '') + '" data-id="' + esc(p.id) + '"' + (out ? ' disabled' : '') + '><div class="im" style="aspect-ratio:4/3">' + (p.image_url ? '<img loading="lazy" alt="" src="' + esc(p.image_url) + '">' : '▢') + '</div><div class="tx"><div class="nm">' + esc(p.name) + '</div>' +
         '<div class="pr">฿' + money(priceOf(p)) + '</div>' + (out ? '<span class="tag out">หมด</span>' : p.no_stock ? '' : '<span class="tag' + (p.low ? ' low' : '') + '">เหลือ ' + p.stock + '</span>') + (inCart ? ' <span class="tag" style="background:var(--y);color:var(--ink)">× ' + inCart.qty + '</span>' : '') + '</div></button>';
     }).join('') + '</div>';
@@ -55,7 +56,7 @@
     var p = prod(id); if (!p) return;
     var l = C.lines.filter(function (x) { return x.product_id === id; })[0];
     var next = (l ? l.qty : 0) + (qty || 1);
-    if (!p.no_stock && next > p.stock) { U().toast('สต๊อก "' + p.name + '" เหลือ ' + p.stock); return; }
+    if (!p.no_stock && !opts().allow_negative && next > p.stock) { U().toast('สต๊อก "' + p.name + '" เหลือ ' + p.stock); return; }
     if (l) l.qty = next; else C.lines.push({ product_id: id, qty: next });
     drawCart(); drawProducts();
   }
@@ -196,7 +197,7 @@
     var esc = U().esc, T = Math.round(opts.total * 100) / 100, cust = opts.cust, method = 'cash', received = '';
     var m = U().modal('<h2>ชำระเงิน</h2><div class="big" style="text-align:center">฿' + money(T) + '</div>' +
       '<div class="muted" style="text-align:center;margin-bottom:10px">ผู้ซื้อ: ' + (cust ? esc(cust.name) : 'ไม่ระบุ') + '</div>' +
-      '<div class="chips" id="meth">' + ['cash', 'transfer', 'credit'].map(function (k) { return '<button data-m="' + k + '"' + (k === 'credit' && !cust ? ' disabled title="ต้องระบุผู้ซื้อ"' : '') + '>' + METHOD[k] + '</button>'; }).join('') + '</div>' +
+      '<div class="chips" id="meth">' + ['cash', 'transfer', 'credit'].map(function (k) { return '<button data-m="' + k + '"' + (k === 'credit' && !cust ? ' disabled title="ต้องระบุผู้ซื้อ"' : k === 'credit' && !U().shopOpts().allow_credit ? ' disabled title="หน่วยงานนี้ไม่เปิดขายเชื่อ"' : '') + '>' + METHOD[k] + '</button>'; }).join('') + '</div>' +
       '<div id="mbody" style="margin-top:12px"></div><div class="err" id="perr"></div>' +
       '<div class="acts"><button class="btn line" id="cancel">ยกเลิก</button><button class="btn" id="ok">ยืนยันการขาย</button></div>');
     var $ = function (s) { return U().$(s, m); };
@@ -251,6 +252,7 @@
       '<div class="card">' + receiptHtml(sale) + '</div><div class="acts"><button class="btn line" id="done">' + (fresh ? 'เสร็จสิ้น (ไม่พิมพ์)' : 'ปิด') + '</button><button class="btn" id="prt">พิมพ์ใบเสร็จ</button></div>');
     U().$('#done', m).onclick = function () { m.remove(); var q = U().$('#sq'); if (q) q.focus(); };
     U().$('#prt', m).onclick = function () { printReceipt(sale); };
+    if (fresh && U().shopOpts().auto_print) printReceipt(sale);
   }
 
   window.PosSale = { payModal: payModal, receipt: receipt, pickCustomer: pickCustomer, fmtTime: fmtTime, uuid: uuid, METHOD: METHOD };

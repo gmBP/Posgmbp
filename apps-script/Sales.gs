@@ -3,7 +3,7 @@
 function round2_(n) { return Math.round(n * 100) / 100; }
 
 function billNo_(shop, now, sales) {
-  var prefix = (shop.code || 'POS') + '-' + now.slice(2, 4) + now.slice(5, 7) + now.slice(8, 10) + '-';
+  var prefix = (shopOpts_(shop).bill_prefix || shop.code || 'POS') + '-' + now.slice(2, 4) + now.slice(5, 7) + now.slice(8, 10) + '-';
   var n = sales.filter(function (s) { return s.shop_id === shop.id && s.bill_no.indexOf(prefix) === 0; }).length + 1;
   return prefix + ('000' + n).slice(-4);
 }
@@ -49,6 +49,8 @@ function saleCreate_(user, d) {
     customer = findById_('Customers', d.customer_id);
     if (!customer || !customer.active) throw ApiError_('NOT_FOUND', 'ไม่พบรายชื่อลูกค้า');
   }
+  var opts = shopOpts_(shop);
+  if (method === 'credit' && !opts.allow_credit) throw ApiError_('CREDIT_DISABLED', 'หน่วยงานนี้ไม่เปิดให้ขายเชื่อ');
   if (method === 'credit' && !customer) throw ApiError_('CUSTOMER_REQUIRED', 'ขายเชื่อต้องระบุผู้ซื้อ');
 
   var prodById = {};
@@ -58,8 +60,8 @@ function saleCreate_(user, d) {
     var p = prodById[pid];
     if (!p || !p.active) throw ApiError_('NOT_FOUND', 'มีสินค้าที่ไม่พบหรือปิดขายแล้วในตะกร้า');
     var have = stock[pid] || 0;
-    if (!p.no_stock && want[pid] > have) short.push({ product_id: pid, name: p.name, have: have, want: want[pid] });
-    var price = customer && customer.type === 'teacher' ? p.price_teacher : p.price_student;
+    if (!p.no_stock && !opts.allow_negative && want[pid] > have) short.push({ product_id: pid, name: p.name, have: have, want: want[pid] });
+    var price = opts.split_prices && customer && customer.type === 'teacher' ? p.price_teacher : p.price_student;
     var lt = round2_(price * want[pid]);
     total = round2_(total + lt);
     lines.push({ p: p, qty: want[pid], price: price, line: lt });

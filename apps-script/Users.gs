@@ -54,7 +54,7 @@ function userSave_(user, d) {
 }
 
 function shopList_(user, d) {
-  if (user.role === 'admin' && d && d.all) return readAll_('Shops');
+  if (user.role === 'admin' && d && d.all) return readAll_('Shops').map(shopView_);
   return shopsFor_(user);
 }
 
@@ -74,13 +74,14 @@ function shopSave_(user, d) {
   rec.name = name; rec.code = code;
   rec.receipt_header = String(d.receipt_header || '');
   rec.receipt_footer = String(d.receipt_footer || '');
+  rec.options = JSON.stringify(d.opts === undefined ? shopOpts_(existing || {}) : cleanShopOpts_(d.opts));
   rec.active = d.active !== false;
   if (wasActive && !rec.active && shops.filter(function (s) { return s.active && s.id !== rec.id; }).length === 0) {
     throw ApiError_('LAST_SHOP', 'ต้องมีหน่วยงานที่เปิดใช้งานอย่างน้อย 1 แห่ง');
   }
   if (existing) updateRow_('Shops', rec); else appendRow_('Shops', rec);
   audit_(user, existing ? 'shop.update' : 'shop.create', rec.id, { name: rec.name });
-  return rec;
+  return shopView_(rec);
 }
 
 var SETTING_KEYS = ['school_name', 'school_short'];

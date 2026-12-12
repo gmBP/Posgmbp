@@ -96,9 +96,30 @@ function requireShop_(user, shopId) {
   return shop;
 }
 
+/** ตัวเลือกต่อหน่วยงาน (เก็บเป็น JSON ในคอลัมน์ options) ค่าเริ่มต้น = พฤติกรรมเดิมของระบบ */
+var SHOP_OPT_DEFAULTS = { bill_prefix: '', auto_print: false, allow_credit: true, allow_negative: false, split_prices: true, color: '' };
+function shopOpts_(shop) {
+  var o = {}, saved = {};
+  try { saved = JSON.parse((shop && shop.options) || '{}') || {}; } catch (e) { saved = {}; }
+  Object.keys(SHOP_OPT_DEFAULTS).forEach(function (k) { o[k] = saved[k] === undefined ? SHOP_OPT_DEFAULTS[k] : saved[k]; });
+  return o;
+}
+function cleanShopOpts_(d) {
+  d = d || {};
+  var prefix = String(d.bill_prefix === undefined ? '' : d.bill_prefix).trim();
+  if (prefix.length > 8 || !/^[A-Za-z0-9\u0E00-\u0E7F._-]*$/.test(prefix)) throw ApiError_('BAD_REQUEST', 'ตัวอักษรนำหน้าเลขบิลยาวไม่เกิน 8 ตัว ใช้ได้เฉพาะตัวอักษร ตัวเลข . _ -');
+  var color = String(d.color || '').trim();
+  if (color && !/^#[0-9A-Fa-f]{6}$/.test(color)) throw ApiError_('BAD_REQUEST', 'สีต้องเป็นรหัส #RRGGBB');
+  var o = { bill_prefix: prefix, color: color };
+  ['auto_print', 'allow_credit', 'allow_negative', 'split_prices'].forEach(function (k) { o[k] = d[k] === undefined ? SHOP_OPT_DEFAULTS[k] : d[k] === true; });
+  return o;
+}
+function shopView_(s) {
+  return { id: s.id, name: s.name, code: s.code, receipt_header: s.receipt_header, receipt_footer: s.receipt_footer, active: s.active, opts: shopOpts_(s) };
+}
+
 function shopsFor_(user) {
-  return readAll_('Shops').filter(function (s) { return s.active && canAccessShop_(user, s.id); })
-    .map(function (s) { return { id: s.id, name: s.name, code: s.code, receipt_header: s.receipt_header, receipt_footer: s.receipt_footer }; });
+  return readAll_('Shops').filter(function (s) { return s.active && canAccessShop_(user, s.id); }).map(shopView_);
 }
 
 function publicSettings_() {

@@ -66,6 +66,17 @@
   function logout() { api('logout').catch(function () {}); PosApi.setToken(null); S.user = null; render(); }
 
   // ---------- โหลดข้อมูล ----------
+  /** ตัวเลือกของหน่วยงานที่เลือกอยู่ (ค่าเริ่มต้นเท่าพฤติกรรมเดิม) */
+  function shopOpts() {
+    var sh = S.shops.filter(function (x) { return x.id === S.shopId; })[0];
+    return Object.assign({ bill_prefix: '', auto_print: false, allow_credit: true, allow_negative: false, split_prices: true, color: '' }, (sh && sh.opts) || {});
+  }
+  /** สีหลักของหน่วยงาน (เลือกในตั้งค่า) ใช้กับปุ่ม/แถบสีเหลืองทั้งหมด */
+  function applyTheme() {
+    var c = shopOpts().color, r = document.documentElement.style;
+    if (/^#[0-9a-fA-F]{6}$/.test(c)) r.setProperty('--y', c); else r.removeProperty('--y');
+    var tm = document.querySelector('meta[name="theme-color"]'); if (tm) tm.content = '#111827';
+  }
   function loadShopData() {
     if (!S.shopId) return Promise.resolve();
     return Promise.all([api('product.list', { shop_id: S.shopId, include_inactive: true }), api('category.list', { include_inactive: true })])
@@ -74,7 +85,8 @@
 
   // ---------- โครงหน้า ----------
   function render() {
-    if (!S.user) return renderLogin();
+    if (!S.user) { document.documentElement.style.removeProperty('--y'); return renderLogin(); }
+    applyTheme();
     var tabs = [['sale', 'ขาย'], ['products', 'สินค้า']];
     if (isManager()) tabs.push(['customers', 'ลูกค้า']);
     if (isManager()) tabs.push(['stock', 'สต๊อก']);
@@ -307,16 +319,30 @@
   }
   function shopForm(s) {
     var isNew = !s; s = s || { name: '', code: '', receipt_header: '', receipt_footer: '', active: true };
-    var m = modal('<h2>' + (isNew ? 'เพิ่มหน่วยงาน/ร้านค้า' : 'แก้ไขหน่วยงาน') + '</h2>' +
-      '<div class="fld"><label>ชื่อ</label><input id="h_name" value="' + esc(s.name) + '"></div><div class="fld"><label>รหัสย่อ (ไม่ซ้ำ)</label><input id="h_code" value="' + esc(s.code) + '"></div>' +
+    var o = Object.assign({ bill_prefix: '', auto_print: false, allow_credit: true, allow_negative: false, split_prices: true, color: '' }, s.opts || {});
+    var chk = function (id, label, on, hint) { return '<label class="chk blk"><input type="checkbox" id="' + id + '"' + (on ? ' checked' : '') + '><span>' + label + (hint ? '<br><small class="muted">' + hint + '</small>' : '') + '</span></label>'; };
+    var m = modal('<h2>' + (isNew ? 'เพิ่มหน่วยงาน/ร้านค้า' : 'ตั้งค่าของ ' + esc(s.name)) + '</h2>' +
+      '<div class="fld"><label>ชื่อหน่วยงาน</label><input id="h_name" value="' + esc(s.name) + '"></div><div class="fld"><label>รหัสย่อ (ไม่ซ้ำ)</label><input id="h_code" value="' + esc(s.code) + '"></div>' +
+      '<h3 style="margin:14px 0 6px">ใบเสร็จและเลขบิล</h3>' +
       '<div class="fld"><label>หัวใบเสร็จ</label><input id="h_head" value="' + esc(s.receipt_header) + '"></div><div class="fld"><label>ท้ายใบเสร็จ</label><input id="h_foot" value="' + esc(s.receipt_footer) + '"></div>' +
-      (isNew ? '' : '<label style="display:flex;gap:8px;align-items:center;color:inherit;font-size:15px"><input type="checkbox" id="h_act" style="width:auto"' + (s.active ? ' checked' : '') + '> เปิดใช้งาน</label>') +
+      '<div class="fld"><label>ตัวอักษรนำหน้าเลขบิล (เว้นว่าง = ใช้รหัสย่อ)</label><input id="h_pre" maxlength="8" value="' + esc(o.bill_prefix) + '" placeholder="' + esc(s.code || 'POS') + '"></div>' +
+      chk('h_auto', 'พิมพ์ใบเสร็จอัตโนมัติหลังขาย', o.auto_print, 'ถ้าปิด แคชเชียร์เลือกพิมพ์หรือไม่พิมพ์เป็นรายบิล') +
+      '<h3 style="margin:14px 0 6px">การขาย</h3>' +
+      chk('h_credit', 'อนุญาตขายเชื่อ (ครูและนักเรียน)', o.allow_credit) +
+      chk('h_neg', 'อนุญาตขายเมื่อสต๊อกไม่พอ (ติดลบ)', o.allow_negative, 'ใช้เมื่อยังไม่ได้บันทึกสต๊อกครบ สต๊อกจะติดลบจนกว่าจะรับเข้า/นับสต๊อก') +
+      chk('h_split', 'ใช้ราคาครูและราคานักเรียนแยกกัน', o.split_prices, 'ถ้าปิด ใช้ราคานักเรียนกับทุกคน') +
+      '<h3 style="margin:14px 0 6px">สีหลักของหน่วยงาน</h3><div class="bar"><input type="color" id="h_color" value="' + esc(o.color || '#FACC15') + '" style="width:56px;height:40px;padding:2px"><span class="muted grow" id="h_ctxt">' + (o.color ? esc(o.color) : 'สีเหลืองมาตรฐาน') + '</span><button class="btn line sm" id="h_creset" type="button">ใช้สีมาตรฐาน</button></div>' +
+      (isNew ? '' : '<label class="chk blk" style="margin-top:12px"><input type="checkbox" id="h_act"' + (s.active ? ' checked' : '') + '><span>เปิดใช้งาน</span></label>') +
       '<div class="err" id="herr"></div><div class="acts"><button class="btn line" id="cancel">ยกเลิก</button><button class="btn" id="save">บันทึก</button></div>');
+    var color = o.color;
+    $('#h_color', m).oninput = function () { color = this.value; $('#h_ctxt', m).textContent = color; };
+    $('#h_creset', m).onclick = function () { color = ''; $('#h_ctxt', m).textContent = 'สีเหลืองมาตรฐาน'; $('#h_color', m).value = '#FACC15'; };
     $('#cancel', m).onclick = function () { m.remove(); };
     $('#save', m).onclick = function () {
       var b = this; b.disabled = true;
-      api('shop.save', { id: s.id, name: $('#h_name', m).value, code: $('#h_code', m).value, receipt_header: $('#h_head', m).value, receipt_footer: $('#h_foot', m).value, active: isNew ? true : $('#h_act', m).checked })
-        .then(function () { return api('me'); }).then(function (me) { S.shops = me.shops; if (!S.shops.some(function (x) { return x.id === S.shopId; })) S.shopId = (S.shops[0] || {}).id || ''; m.remove(); toast('บันทึกแล้ว'); return loadShopData(); })
+      var opts = { bill_prefix: $('#h_pre', m).value, auto_print: $('#h_auto', m).checked, allow_credit: $('#h_credit', m).checked, allow_negative: $('#h_neg', m).checked, split_prices: $('#h_split', m).checked, color: color };
+      api('shop.save', { id: s.id, name: $('#h_name', m).value, code: $('#h_code', m).value, receipt_header: $('#h_head', m).value, receipt_footer: $('#h_foot', m).value, opts: opts, active: isNew ? true : $('#h_act', m).checked })
+        .then(function () { return api('me'); }).then(function (me) { S.shops = me.shops; if (!S.shops.some(function (x) { return x.id === S.shopId; })) S.shopId = (S.shops[0] || {}).id || ''; m.remove(); toast('บันทึกแล้ว'); })
         .then(render, function (e) { b.disabled = false; $('#herr', m).textContent = e.message; });
     };
   }
@@ -334,7 +360,7 @@
     };
   }
 
-  window.PosUI = { ico: ico, S: S, esc: esc, $: $, baht: baht, toast: toast, modal: modal, api: api, fail: fail, isManager: isManager, isAdmin: isAdmin,
+  window.PosUI = { shopOpts: shopOpts, ico: ico, S: S, esc: esc, $: $, baht: baht, toast: toast, modal: modal, api: api, fail: fail, isManager: isManager, isAdmin: isAdmin,
     loadShopData: loadShopData, render: render, catName: catName };
 
   // ---------- เริ่มต้น ----------
