@@ -207,13 +207,13 @@ test('showSetupInfo/useLocalPreset: ตรวจไฟล์ที่ผูก�
   assert.match(env.run('showSetupInfo()'), /ตรงกับ PRESET_SHEET_ID/);
 });
 
-test('รูปสินค้า: ถ้าตั้งแชร์ไม่ได้ บอกขั้นที่พลาดและไม่ทิ้งไฟล์ค้าง', () => {
+test('รูปสินค้า: ตั้งแชร์ระดับไฟล์ไม่ได้ ก็ยังบันทึกรูปได้ (ใช้สิทธิ์จากโฟลเดอร์) และบอกว่ายังไม่ได้แชร์', () => {
   const env = boot(), shop = shopOf(env);
   const p = env.call('product.save', prod({ shop_id: shop }), env.token).data;
   env.drive.failShare = true;
   const r = env.call('product.image', { id: p.id, mime: 'image/jpeg', base64: Buffer.from('x').toString('base64') }, env.token);
-  assert.equal(r.error.code, 'IMAGE_FAILED');
-  assert.match(r.error.message, /ตั้งค่าให้ทุกคนที่มีลิงก์/); assert.match(r.error.message, /sharing policy/);
-  assert.equal(env.drive.files[env.drive.files.length - 1].trashed, true);
-  assert.equal(env.call('product.list', { shop_id: shop }, env.token).data[0].image_url, '', 'ไม่บันทึกลิงก์เมื่อพลาด');
+  assert.equal(r.ok, true, JSON.stringify(r)); assert.equal(r.data.shared, false); assert.match(r.data.image_url, /thumbnail\?id=/);
+  assert.equal(env.call('product.list', { shop_id: shop }, env.token).data[0].image_url, r.data.image_url);
+  env.drive.failShare = false;
+  assert.equal(env.call('product.image', { id: p.id, mime: 'image/jpeg', base64: Buffer.from('y').toString('base64') }, env.token).data.shared, true);
 });

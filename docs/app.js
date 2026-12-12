@@ -180,7 +180,8 @@
       api('product.save', data).then(function (saved) {
         if (autoCode) toast('ระบบสร้างบาร์โค้ด ' + saved.barcode + ' ให้แล้ว พิมพ์ป้ายได้ที่เมนูสต๊อก > ป้าย');
         return imgData ? api('product.image', { id: saved.id, mime: 'image/jpeg', base64: imgData }) : null;
-      }).then(function () { m.remove(); if (!autoCode) toast('บันทึกแล้ว'); return reload(); }, function (e) { btn.disabled = false; $('#ferr', m).textContent = e.message; });
+      }).then(function (img) {
+        if (img && img.shared === false) toast('บันทึกรูปแล้ว ถ้ารูปไม่ขึ้น ให้แชร์โฟลเดอร์รูปใน Drive เป็น "ทุกคนที่มีลิงก์"'); m.remove(); if (!autoCode) toast('บันทึกแล้ว'); return reload(); }, function (e) { btn.disabled = false; $('#ferr', m).textContent = e.message; });
     };
   }
 

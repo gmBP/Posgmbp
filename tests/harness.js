@@ -34,7 +34,7 @@ function createEnv() {
     deleteSheet() {}, getUrl: () => 'https://sheets.test/abc', getId: () => 'SS1'
   };
   const sandbox = {
-    console: { log: m => state.logs.push(String(m)), error: () => {} },
+    console: { log: m => state.logs.push(String(m)), error: () => {}, warn: () => {} },
     SpreadsheetApp: { create: () => ssObj, openById: () => ssObj },
     PropertiesService: { getScriptProperties: () => ({ getProperty: k => props[k] ?? null, setProperty: (k, v) => { props[k] = v; } }) },
     CacheService: { getScriptCache: () => ({

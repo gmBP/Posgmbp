@@ -165,7 +165,7 @@ function productImage_(user, d) {
   requireShop_(user, p.shop_id);
   var mime = String(d.mime || '');
   if (['image/jpeg', 'image/png', 'image/webp'].indexOf(mime) < 0) throw ApiError_('BAD_REQUEST', 'รองรับเฉพาะ JPG, PNG, WebP');
-  var step = 'อ่านข้อมูลรูป', file = null;
+  var step = 'อ่านข้อมูลรูป', file = null, shared = false;
   try {
     var bytes = Utilities.base64Decode(String(d.base64 || ''));
     if (!bytes.length) throw ApiError_('BAD_REQUEST', 'ไม่มีข้อมูลรูป');
@@ -177,8 +177,9 @@ function productImage_(user, d) {
     var ext = mime === 'image/png' ? 'png' : mime === 'image/webp' ? 'webp' : 'jpg';
     step = 'บันทึกไฟล์รูปลงโฟลเดอร์';
     file = folder.createFile(Utilities.newBlob(bytes, mime, p.id + '_' + Date.now() + '.' + ext));
-    step = 'ตั้งค่าให้ทุกคนที่มีลิงก์ดูรูปได้';
-    file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+    // ตั้งแชร์ระดับไฟล์ ถ้านโยบายโดเมนไม่ให้ตั้ง ก็ใช้ต่อได้ถ้าโฟลเดอร์รูปถูกแชร์เป็น "ทุกคนที่มีลิงก์" ไว้แล้ว (ไฟล์สืบทอดสิทธิ์จากโฟลเดอร์)
+    try { file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); shared = true; }
+    catch (shareErr) { console.warn('ตั้งแชร์ระดับไฟล์ไม่ได้ ใช้สิทธิ์จากโฟลเดอร์แทน: ' + shareErr.message); }
     step = 'บันทึกลิงก์รูปลงชีต';
     p.image_url = 'https://drive.google.com/thumbnail?id=' + file.getId() + '&sz=w400';
     p.updated_at = nowIso_();
@@ -190,7 +191,7 @@ function productImage_(user, d) {
     throw ApiError_('IMAGE_FAILED', 'อัปโหลดรูปไม่สำเร็จ (ขั้น: ' + step + ') ' + String(err && err.message || err).slice(0, 200));
   }
   audit_(user, 'product.image', p.id);
-  return { id: p.id, image_url: p.image_url };
+  return { id: p.id, image_url: p.image_url, shared: shared };
 }
 
 // ---- หมวดหมู่ ----
