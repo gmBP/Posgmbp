@@ -27,7 +27,7 @@ const stock = id => env.call('product.list', { shop_id: shop }, env.token).data.
   // จำลอง BarcodeDetector: อ่านได้ '1002' ครั้งเดียว แล้วไม่พบอะไร
   await ctx.addInitScript(() => {
     let served = 0;
-    window.BarcodeDetector = class { static getSupportedFormats() { return Promise.resolve(['ean_13', 'qr_code']); } detect() { return Promise.resolve(window.__codes && window.__codes.length ? [{ rawValue: window.__codes.shift() }] : []); } };
+    window.BarcodeDetector = class { static getSupportedFormats() { return Promise.resolve(['ean_13', 'qr_code']); } detect() { if (window.__hold) return Promise.resolve([{ rawValue: window.__hold }]); return Promise.resolve(window.__codes && window.__codes.length ? [{ rawValue: window.__codes.shift() }] : []); } };
     window.__codes = [];
   });
   const page = await ctx.newPage();
@@ -40,7 +40,14 @@ const stock = id => env.call('product.list', { shop_id: shop }, env.token).data.
   await page.click('#cam'); await page.waitForSelector('#scv');
   await page.waitForFunction(() => document.getElementById('scmsg').textContent.includes('เล็ง'));
   await page.evaluate(() => { window.__codes.push('1002'); });
-  await page.waitForFunction(() => document.getElementById('scmsg').textContent.includes('เพิ่ม ปากกา'));
+  await page.waitForFunction(() => document.getElementById('scmsg').textContent.includes('ปากกา (ในตะกร้า 1 ชิ้น)'));
+  assert.ok(await page.locator('#scok.show.good').count(), 'มีแถบแจ้งสแกนติดบนภาพกล้อง');
+  // ถือรหัสค้างหน้ากล้อง = นับครั้งเดียว ต้องเลื่อนออกก่อนถึงนับชิ้นต่อไป
+  await page.evaluate(() => { window.__hold = '1002'; }); await page.waitForTimeout(1500);
+  assert.match(await page.textContent('#scmsg'), /ในตะกร้า 1 ชิ้น/);
+  await page.evaluate(() => { window.__hold = ''; }); await page.waitForTimeout(1300);
+  await page.evaluate(() => { window.__codes.push('1002'); });
+  await page.waitForFunction(() => document.getElementById('scmsg').textContent.includes('ในตะกร้า 2 ชิ้น'));
   await page.fill('#scman', '9999'); await page.press('#scman', 'Enter');
   await page.waitForFunction(() => document.getElementById('scmsg').textContent.includes('ไม่พบ'));
   await page.click('#scx'); await page.waitForFunction(() => !document.getElementById('scv'));

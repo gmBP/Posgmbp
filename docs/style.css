@@ -115,3 +115,6 @@ tr.click{cursor:pointer}
 @page report{size:A4;margin:0}
 .chk{display:inline-flex;align-items:center;gap:6px;margin-right:12px}
 @media print{body.print-report #print-area{width:794px;margin:0}}
+
+.scanok{position:absolute;left:8px;right:8px;bottom:8px;padding:10px 12px;border-radius:10px;font-weight:700;text-align:center;color:#fff;opacity:0;transform:translateY(6px);transition:opacity .12s,transform .12s;pointer-events:none}
+.scanok.show{opacity:1;transform:none}.scanok.good{background:#15803d}.scanok.bad{background:var(--red)}

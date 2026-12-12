@@ -77,7 +77,7 @@
   /** สแกนจากกล้อง: คืนข้อความสั้นๆ แสดงใต้กล้อง (กล้องเปิดค้างไว้สแกนต่อได้) */
   function scanCam(code) {
     var hit = U().S.products.filter(function (p) { return p.active && p.barcode === code; })[0];
-    if (hit) { add(hit.id); drawProducts(); return '✓ เพิ่ม ' + hit.name; }
+    if (hit) { add(hit.id); drawProducts(); var ln = C.lines.filter(function (x) { return x.product_id === hit.id; })[0]; return '✓ ' + hit.name + ' (ในตะกร้า ' + (ln ? ln.qty : 1) + ' ชิ้น)'; }
     return U().api('customer.byCode', { code: code }).then(function (c) {
       setCust(c); return '✓ ผู้ซื้อ: ' + c.name;
     }, function () { return 'ไม่พบสินค้าหรือบัตร ' + code; });

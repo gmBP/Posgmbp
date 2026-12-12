@@ -43,11 +43,16 @@
     });
   }
 
-  function beep() {
-    try { if (navigator.vibrate) navigator.vibrate(60); } catch (e) { /* ข้าม */ }
+  var actx = null;
+  function audio() {                       // สร้างครั้งเดียวตอนเปิดกล้อง (ผู้ใช้กดปุ่ม) iPhone ถึงจะยอมให้มีเสียง
+    try { var C = window.AudioContext || window.webkitAudioContext; if (C && !actx) actx = new C(); if (actx && actx.state === 'suspended') actx.resume(); } catch (e) { actx = null; }
+  }
+  function beep(ok) {
+    try { if (navigator.vibrate) navigator.vibrate(ok === false ? [80, 60, 80] : 80); } catch (e) { /* ข้าม */ }
     try {
-      var C = window.AudioContext || window.webkitAudioContext; if (!C) return;
-      var a = new C(), o = a.createOscillator(); o.frequency.value = 1000; o.connect(a.destination); o.start(); setTimeout(function () { o.stop(); a.close(); }, 90);
+      if (!actx) return; audio();
+      var o = actx.createOscillator(), g = actx.createGain(); o.frequency.value = ok === false ? 300 : 1200; g.gain.value = 0.3;
+      o.connect(g); g.connect(actx.destination); o.start(); o.stop(actx.currentTime + (ok === false ? 0.25 : 0.12));
     } catch (e) { /* ข้าม */ }
   }
 
@@ -58,24 +63,32 @@
    */
   function open(opts) {
     opts = opts || {};
-    var U = window.PosUI, stream = null, stopped = false, last = '', lastAt = 0, timer = null;
+    var U = window.PosUI, stream = null, stopped = false, last = '', lastSeen = 0, timer = null, flashT = null;
+    audio();
     var m = U.modal('<h2>' + U.esc(opts.title || 'สแกนด้วยกล้อง') + '</h2>' +
-      '<div class="scanbox"><video id="scv" playsinline muted autoplay></video><div class="scanline"></div></div>' +
+      '<div class="scanbox"><video id="scv" playsinline muted autoplay></video><div class="scanline"></div><div id="scok" class="scanok"></div></div>' +
       '<div id="scmsg" class="muted" style="margin-top:8px;min-height:22px">กำลังเปิดกล้อง...</div>' +
       '<div class="fld" style="margin-top:8px"><label>หรือพิมพ์รหัสเอง</label><input id="scman" inputmode="numeric" autocomplete="off" placeholder="พิมพ์แล้วกด Enter"></div>' +
       '<div class="acts"><button class="btn line" id="scx">ปิดกล้อง</button></div>');
-    var msg = U.$('#scmsg'), video = U.$('#scv');
+    var msg = U.$('#scmsg'), video = U.$('#scv'), okb = U.$('#scok');
     function close() {
       stopped = true; clearTimeout(timer);
       if (stream) stream.getTracks().forEach(function (t) { t.stop(); });
       m.remove();
     }
+    function flash(text, good) {            // แถบใหญ่บนภาพกล้อง ให้เห็นทันทีว่าสแกนติดแล้ว
+      okb.textContent = text; okb.className = 'scanok show ' + (good ? 'good' : 'bad');
+      clearTimeout(flashT); flashT = setTimeout(function () { okb.className = 'scanok'; }, 1600);
+    }
     function handle(code) {
-      var now = Date.now();
-      if (code === last && now - lastAt < 2500) return;        // กันอ่านซ้ำรหัสเดิมรัวๆ
-      last = code; lastAt = now; beep();
+      var now = Date.now(), same = code === last && now - lastSeen < 1000;
+      last = code; lastSeen = now;                         // ยังเห็นรหัสเดิมค้างอยู่ = ไม่นับซ้ำ ต้องเลื่อนออกจากกล้องก่อนถึงนับใหม่
+      if (same) return;
+      flash('✓ สแกนติดแล้ว', true); beep(true);
       var r = opts.onCode ? opts.onCode(code) : '';
-      Promise.resolve(r).then(function (t) { if (t) msg.textContent = t; });
+      Promise.resolve(r).then(function (t) {
+        if (t) { msg.textContent = t; flash(t, !/^ไม่พบ/.test(t)); if (/^ไม่พบ/.test(t)) beep(false); }
+      });
       if (!opts.continuous) close();
     }
     U.$('#scx').onclick = close;
@@ -91,7 +104,7 @@
       makeDetector()
     ]).then(function (r) {
       if (stopped) { r[0].getTracks().forEach(function (t) { t.stop(); }); return; }
-      stream = r[0]; video.srcObject = stream; msg.textContent = 'เล็งบาร์โค้ดหรือ QR ให้อยู่ในกรอบ';
+      stream = r[0]; video.srcObject = stream; msg.textContent = 'เล็งบาร์โค้ดหรือ QR ให้อยู่ในกรอบ (สแกนชิ้นเดิมซ้ำ ให้เลื่อนออกจากกล้องก่อน)';
       var detect = r[1];
       (function loop() {
         if (stopped) return;
