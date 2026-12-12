@@ -67,7 +67,7 @@
     if (!S.user) return renderLogin();
     var tabs = [['sale', 'ขาย'], ['products', 'สินค้า']];
     if (isManager()) tabs.push(['customers', 'ลูกค้า']);
-    tabs.push(['sales', 'ยอดขาย']);
+    tabs.push(['preorders', 'พรีออเดอร์'], ['sales', 'ยอดขาย']);
     if (isAdmin()) tabs.push(['users', 'พนักงาน'], ['settings', 'ตั้งค่า']);
     if (!tabs.some(function (t) { return t[0] === S.view; })) S.view = 'sale';
     $app.innerHTML = '<div class="hdr"><h1>' + esc(S.settings.school_name || 'POS gmBP') + '<br><small>' + esc(S.user.name) + ' · ' + roleName(S.user.role) + '</small></h1>' +
@@ -121,7 +121,7 @@
     var list = filtered(), el = $('#list'); if (!el) return;
     if (!list.length) { el.innerHTML = '<div class="card muted">' + (S.products.length ? 'ไม่พบสินค้าที่ค้นหา' : 'ยังไม่มีสินค้า เริ่มจากกด "+ เพิ่มสินค้า" หรือ "นำเข้า CSV"') + '</div>'; return; }
     el.innerHTML = '<div class="grid">' + list.map(function (p) {
-      var st = p.stock <= 0 ? '<span class="tag out">หมด</span>' : p.low ? '<span class="tag low">ใกล้หมด ' + p.stock + '</span>' : '<span class="tag">คงเหลือ ' + p.stock + '</span>';
+      var st = p.no_stock ? '<span class="tag">ไม่นับสต๊อก</span>' : p.stock <= 0 ? '<span class="tag out">หมด</span>' : p.low ? '<span class="tag low">ใกล้หมด ' + p.stock + '</span>' : '<span class="tag">คงเหลือ ' + p.stock + '</span>';
       return '<button class="pt' + (p.active ? '' : ' off') + '" data-id="' + esc(p.id) + '"><div class="im">' + (p.image_url ? '<img loading="lazy" alt="" src="' + esc(p.image_url) + '">' : '▢') + '</div><div class="tx"><div class="nm">' + esc(p.name) + '</div>' +
         '<div class="pr">฿' + baht(p.price_student) + (p.price_teacher !== p.price_student ? ' <span class="muted">ครู ฿' + baht(p.price_teacher) + '</span>' : '') + '</div>' + st + (p.active ? '' : ' <span class="tag">ปิดขาย</span>') + '</div></button>';
     }).join('') + '</div>';
@@ -151,6 +151,7 @@
       '<div class="fld"><label>ราคาครู</label><input id="f_pt" type="number" min="0" step="0.01" inputmode="decimal" placeholder="เท่านักเรียน" value="' + (isNew || p.price_teacher === p.price_student ? '' : esc(p.price_teacher)) + '"></div></div>' +
       '<div class="row2"><div class="fld"><label>จุดสั่งซื้อ (เตือนเมื่อเหลือไม่เกิน)</label><input id="f_ro" type="number" min="0" step="1" inputmode="numeric" value="' + esc(p.reorder_level) + '"></div>' +
       (isNew ? '<div class="fld"><label>จำนวนตั้งต้น</label><input id="f_init" type="number" min="0" step="1" inputmode="numeric" value="0"></div>' : '<div class="fld"><label>คงเหลือ</label><input value="' + esc(p.stock) + '" disabled></div>') + '</div>' +
+      '<label style="display:flex;gap:8px;align-items:center;color:inherit;font-size:15px;margin-bottom:8px"><input type="checkbox" id="f_ns" style="width:auto"' + (p.no_stock ? ' checked' : '') + '> ไม่นับสต๊อก (เช่น บัตรนักเรียน บริการ ขายได้เสมอ)</label>' +
       (isNew ? '' : '<div class="muted">การเพิ่ม/ลดสต๊อกทำในเมนูสต๊อก (เฟส 3) เพื่อให้มีประวัติทุกรายการ</div>') +
       '<div class="err" id="ferr"></div><div class="acts">' +
       (isNew ? '' : '<button class="btn red" id="toggle">' + (p.active ? 'ปิดขาย' : 'เปิดขาย') + '</button>') +
@@ -167,7 +168,7 @@
     $('#save', m).onclick = function () {
       var btn = this; btn.disabled = true; $('#ferr', m).textContent = '';
       var data = { id: p.id, shop_id: S.shopId, barcode: $('#f_barcode', m).value, name: $('#f_name', m).value, category_id: $('#f_cat', m).value, unit: $('#f_unit', m).value,
-        cost: $('#f_cost', m).value, price_student: $('#f_ps', m).value, price_teacher: $('#f_pt', m).value, reorder_level: $('#f_ro', m).value };
+        cost: $('#f_cost', m).value, no_stock: $('#f_ns', m).checked, price_student: $('#f_ps', m).value, price_teacher: $('#f_pt', m).value, reorder_level: $('#f_ro', m).value };
       if (isNew) data.initial_stock = $('#f_init', m).value;
       api('product.save', data).then(function (saved) {
         return imgData ? api('product.image', { id: saved.id, mime: 'image/jpeg', base64: imgData }) : null;

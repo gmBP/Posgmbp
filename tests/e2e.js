@@ -35,6 +35,7 @@ const srv = http.createServer((req, res) => {
   // PIN ถูก
   for (const k of env.adminPin) await page.click(`.pad button[data-k="${k}"]`);
   await page.waitForSelector('#main');
+  await page.click('.nav button[data-v="products"]');
   assert.match(await page.textContent('.hdr'), /ผู้ดูแลระบบ/);
   await page.screenshot({ path: '/tmp/e2e-empty.png' });
 

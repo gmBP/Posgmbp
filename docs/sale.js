@@ -43,9 +43,9 @@
     if (!list.length) { el.innerHTML = '<div class="card muted">' + (S.products.length ? 'ไม่พบสินค้า' : 'ยังไม่มีสินค้า ให้เพิ่มในเมนูสินค้าก่อน') + '</div>'; return; }
     el.innerHTML = '<div class="grid">' + list.map(function (p) {
       var inCart = C.lines.filter(function (l) { return l.product_id === p.id; })[0];
-      var out = p.stock <= 0;
+      var out = !p.no_stock && p.stock <= 0;
       return '<button class="pt' + (out ? ' off' : '') + '" data-id="' + esc(p.id) + '"' + (out ? ' disabled' : '') + '><div class="im" style="aspect-ratio:4/3">' + (p.image_url ? '<img loading="lazy" alt="" src="' + esc(p.image_url) + '">' : '▢') + '</div><div class="tx"><div class="nm">' + esc(p.name) + '</div>' +
-        '<div class="pr">฿' + money(priceOf(p)) + '</div>' + (out ? '<span class="tag out">หมด</span>' : '<span class="tag' + (p.low ? ' low' : '') + '">เหลือ ' + p.stock + '</span>') + (inCart ? ' <span class="tag" style="background:var(--y);color:var(--ink)">× ' + inCart.qty + '</span>' : '') + '</div></button>';
+        '<div class="pr">฿' + money(priceOf(p)) + '</div>' + (out ? '<span class="tag out">หมด</span>' : p.no_stock ? '' : '<span class="tag' + (p.low ? ' low' : '') + '">เหลือ ' + p.stock + '</span>') + (inCart ? ' <span class="tag" style="background:var(--y);color:var(--ink)">× ' + inCart.qty + '</span>' : '') + '</div></button>';
     }).join('') + '</div>';
     el.querySelectorAll('.pt').forEach(function (b) { b.onclick = function () { add(b.dataset.id); }; });
   }
@@ -54,7 +54,7 @@
     var p = prod(id); if (!p) return;
     var l = C.lines.filter(function (x) { return x.product_id === id; })[0];
     var next = (l ? l.qty : 0) + (qty || 1);
-    if (next > p.stock) { U().toast('สต๊อก "' + p.name + '" เหลือ ' + p.stock); return; }
+    if (!p.no_stock && next > p.stock) { U().toast('สต๊อก "' + p.name + '" เหลือ ' + p.stock); return; }
     if (l) l.qty = next; else C.lines.push({ product_id: id, qty: next });
     drawCart(); drawProducts();
   }
@@ -100,7 +100,7 @@
         drawCart(); drawProducts();
       };
     });
-    $('#pickCust').onclick = pickCustomer;
+    $('#pickCust').onclick = function () { pickCustomer(); };
     $('#holds').onclick = showHolds;
     $('#closeCart').onclick = function () { C.open = false; drawCart(); };
     $('#clear').onclick = function () { C.lines = []; C.cust = null; C.open = false; drawCart(); drawProducts(); };
@@ -109,7 +109,8 @@
   }
 
   // ---------- เลือกผู้ซื้อ ----------
-  function pickCustomer() {
+  function pickCustomer(cb) {
+    cb = cb || setCust;
     var esc = U().esc, m = U().modal('<h2>เลือกผู้ซื้อ</h2><div class="bar"><input class="grow" id="cq" placeholder="ค้นหาชื่อ รหัส หรือชั้น หรือสแกนบัตร" autocomplete="off"></div><div id="cl" class="muted">พิมพ์เพื่อค้นหา</div><div class="acts"><button class="btn line" id="none">ไม่ระบุผู้ซื้อ</button><button class="btn line" id="cancel">ปิด</button></div>');
     var cq = U().$('#cq', m), cl = U().$('#cl', m), timer;
     function find() {
@@ -118,15 +119,15 @@
         cl.innerHTML = list.length ? '<div class="tw"><table>' + list.slice(0, 30).map(function (c) {
           return '<tr class="click" data-id="' + esc(c.id) + '"><td>' + esc(c.name) + '<div class="muted">' + esc(c.code) + (c.group_name ? ' · ' + esc(c.group_name) : '') + '</div></td><td>' + (c.type === 'teacher' ? 'ครู' : 'นักเรียน') + '</td><td class="r' + (c.balance > 0 ? ' neg' : '') + '">' + (c.balance > 0 ? 'ค้าง ฿' + money(c.balance) : '') + '</td></tr>';
         }).join('') + '</table></div>' : 'ไม่พบรายชื่อ';
-        cl.querySelectorAll('tr').forEach(function (tr) { tr.onclick = function () { setCust(list.filter(function (c) { return c.id === tr.dataset.id; })[0]); m.remove(); }; });
+        cl.querySelectorAll('tr').forEach(function (tr) { tr.onclick = function () { cb(list.filter(function (c) { return c.id === tr.dataset.id; })[0]); m.remove(); }; });
       }, U().fail);
     }
     cq.oninput = function () { clearTimeout(timer); timer = setTimeout(find, 250); };
     cq.onkeydown = function (e) {
       if (e.key !== 'Enter') return; var code = cq.value.trim(); if (!code) return;
-      U().api('customer.byCode', { code: code }).then(function (c) { setCust(c); m.remove(); }, function () { find(); });
+      U().api('customer.byCode', { code: code }).then(function (c) { cb(c); m.remove(); }, function () { find(); });
     };
-    U().$('#none', m).onclick = function () { setCust(null); m.remove(); };
+    U().$('#none', m).onclick = function () { cb(null); m.remove(); };
     U().$('#cancel', m).onclick = function () { m.remove(); };
     cq.focus();
   }
@@ -153,7 +154,7 @@
         if (b.dataset.a === 'open') {
           if (C.lines.length) return U().toast('มีสินค้าในตะกร้าอยู่ ให้พักหรือล้างก่อน');
           var missing = 0; C.lines = [];
-          h.items.forEach(function (i) { var p = prod(i.product_id); if (!p || !p.active || p.stock < 1) { missing++; return; } C.lines.push({ product_id: i.product_id, qty: Math.min(i.qty, p.stock) }); });
+          h.items.forEach(function (i) { var p = prod(i.product_id); if (!p || !p.active || (!p.no_stock && p.stock < 1)) { missing++; return; } C.lines.push({ product_id: i.product_id, qty: p.no_stock ? i.qty : Math.min(i.qty, p.stock) }); });
           var go = function (c) { C.cust = c; C.open = true; if (missing) U().toast('สินค้าบางรายการหมดหรือปิดขาย ' + missing + ' รายการ'); U().api('hold.delete', { id: h.id }).then(function () { return U().api('hold.list', { shop_id: U().S.shopId }); }).then(function (l) { C.holds = l; m.remove(); drawCart(); drawProducts(); }, U().fail); };
           if (h.customer_id) U().api('customer.list', { q: '' }).then(function (all) { go(all.filter(function (c) { return c.id === h.customer_id; })[0] || null); }, U().fail); else go(null);
         } else U().api('hold.delete', { id: h.id }).then(function () { return U().api('hold.list', { shop_id: U().S.shopId }); }).then(function (l) { C.holds = l; m.remove(); drawCart(); if (l.length) showHolds(); }, U().fail);
@@ -163,10 +164,26 @@
 
   // ---------- ชำระเงิน ----------
   function payForm() {
-    var esc = U().esc, T = Math.round(total() * 100) / 100, reqId = uuid(), method = 'cash', received = '';
+    var reqId = uuid();
+    payModal({
+      total: total(), cust: C.cust,
+      submit: function (method, received) {
+        return U().api('sale.create', { shop_id: U().S.shopId, request_id: reqId, method: method, received: received, customer_id: C.cust ? C.cust.id : '', items: C.lines });
+      },
+      onDone: function (sale) {
+        C.lines = []; C.cust = null; C.open = false;
+        return U().loadShopData().then(function () { drawCart(); drawProducts(); receipt(sale, true); });
+      },
+      onError: function (e) { if (e.code === 'INSUFFICIENT_STOCK') U().loadShopData().then(function () { drawProducts(); }); }
+    });
+  }
+
+  /** หน้าต่างชำระเงินที่ใช้ร่วมกัน: opts = { total, cust, submit(method, received) -> Promise<sale>, onDone(sale), onError(e) } */
+  function payModal(opts) {
+    var esc = U().esc, T = Math.round(opts.total * 100) / 100, cust = opts.cust, method = 'cash', received = '';
     var m = U().modal('<h2>ชำระเงิน</h2><div class="big" style="text-align:center">฿' + money(T) + '</div>' +
-      '<div class="muted" style="text-align:center;margin-bottom:10px">ผู้ซื้อ: ' + (C.cust ? esc(C.cust.name) : 'ไม่ระบุ') + '</div>' +
-      '<div class="chips" id="meth">' + ['cash', 'transfer', 'credit'].map(function (k) { return '<button data-m="' + k + '"' + (k === 'credit' && !C.cust ? ' disabled title="ต้องระบุผู้ซื้อ"' : '') + '>' + METHOD[k] + '</button>'; }).join('') + '</div>' +
+      '<div class="muted" style="text-align:center;margin-bottom:10px">ผู้ซื้อ: ' + (cust ? esc(cust.name) : 'ไม่ระบุ') + '</div>' +
+      '<div class="chips" id="meth">' + ['cash', 'transfer', 'credit'].map(function (k) { return '<button data-m="' + k + '"' + (k === 'credit' && !cust ? ' disabled title="ต้องระบุผู้ซื้อ"' : '') + '>' + METHOD[k] + '</button>'; }).join('') + '</div>' +
       '<div id="mbody" style="margin-top:12px"></div><div class="err" id="perr"></div>' +
       '<div class="acts"><button class="btn line" id="cancel">ยกเลิก</button><button class="btn" id="ok">ยืนยันการขาย</button></div>');
     var $ = function (s) { return U().$(s, m); };
@@ -178,7 +195,7 @@
           '<button data-v="' + T + '">พอดี</button>' + [20, 50, 100, 500, 1000].filter(function (v) { return v > T; }).slice(0, 3).map(function (v) { return '<button data-v="' + v + '">' + v + '</button>'; }).join('') + '</div>' +
           '<div class="total"><span>เงินทอน</span><span id="chg"></span></div>';
       } else if (method === 'transfer') h = '<div class="warn">ตรวจสอบว่าเงินโอนเข้าบัญชีแล้วก่อนกดยืนยัน (ยอด ฿' + money(T) + ')</div>';
-      else h = '<div class="warn">บันทึกเป็นยอดค้างชำระของ ' + esc(C.cust ? C.cust.name : '') + ' ฿' + money(T) + (C.cust && C.cust.balance > 0 ? ' (ค้างเดิม ฿' + money(C.cust.balance) + ')' : '') + '</div>';
+      else h = '<div class="warn">บันทึกเป็นยอดค้างชำระของ ' + esc(cust ? cust.name : '') + ' ฿' + money(T) + (cust && cust.balance > 0 ? ' (ค้างเดิม ฿' + money(cust.balance) + ')' : '') + '</div>';
       $('#mbody').innerHTML = h; check();
       var rec = $('#rec');
       if (rec) { rec.oninput = function () { received = rec.value; check(); }; rec.onkeydown = function (e) { if (e.key === 'Enter') $('#ok').click(); }; if (window.matchMedia('(hover:hover)').matches) rec.focus(); }
@@ -193,14 +210,9 @@
     $('#cancel').onclick = function () { m.remove(); };
     $('#ok').onclick = function () {
       var b = this; b.disabled = true; $('#perr').textContent = '';
-      U().api('sale.create', { shop_id: U().S.shopId, request_id: reqId, method: method, received: received, customer_id: C.cust ? C.cust.id : '', items: C.lines })
-        .then(function (sale) {
-          C.lines = []; C.cust = null; C.open = false; m.remove();
-          return U().loadShopData().then(function () { drawCart(); drawProducts(); receipt(sale, true); });
-        }, function (e) {
-          b.disabled = false; $('#perr').textContent = e.message;
-          if (e.code === 'INSUFFICIENT_STOCK') U().loadShopData().then(function () { drawProducts(); });
-        });
+      opts.submit(method, received).then(function (sale) { m.remove(); return opts.onDone(sale); }, function (e) {
+        b.disabled = false; $('#perr').textContent = e.message; if (opts.onError) opts.onError(e);
+      });
     };
     draw();
   }
@@ -227,6 +239,8 @@
     U().$('#done', m).onclick = function () { m.remove(); var q = U().$('#sq'); if (q) q.focus(); };
     U().$('#prt', m).onclick = function () { printReceipt(sale); };
   }
+
+  window.PosSale = { payModal: payModal, receipt: receipt, pickCustomer: pickCustomer, fmtTime: fmtTime, uuid: uuid, METHOD: METHOD };
 
   // ---------- ยอดขาย / ยกเลิกบิล / ปิดกะ ----------
   var H = { date: '' };

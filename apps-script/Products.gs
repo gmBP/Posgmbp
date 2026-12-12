@@ -12,7 +12,7 @@ function stockMap_(shopId) {
 function withStock_(p, stock) {
   var q = stock[p.id] || 0;
   p.stock = q;
-  p.low = q <= p.reorder_level;
+  p.low = !p.no_stock && q <= p.reorder_level;
   delete p._row;
   return p;
 }
@@ -90,18 +90,19 @@ function productSave_(user, d) {
   if (dup) throw ApiError_('DUPLICATE_BARCODE', 'บาร์โค้ดนี้ใช้กับ "' + dup.name + '" แล้ว');
 
   var rec = existing || {
-    id: newId_('prd'), shop_id: d.shop_id, image_url: '', active: true,
+    id: newId_('prd'), shop_id: d.shop_id, image_url: '', active: true, no_stock: false,
     created_at: nowIso_(), created_by: user.id
   };
   for (var k in n) rec[k] = n[k];
   rec.updated_at = nowIso_();
   if (d.active !== undefined && existing) rec.active = !!d.active;
+  if (d.no_stock !== undefined) rec.no_stock = !!d.no_stock;   // สินค้า/บริการที่ไม่นับสต๊อก เช่น บัตรนักเรียน
 
   if (existing) updateRow_('Products', rec); else appendRow_('Products', rec);
 
   if (!existing) {
     var init = cleanInt_(d.initial_stock, 'จำนวนตั้งต้น');
-    if (init > 0) addMovement_(user, d.shop_id, rec.id, 'initial', init, '', 'สต๊อกตั้งต้น');
+    if (init > 0 && !rec.no_stock) addMovement_(user, d.shop_id, rec.id, 'initial', init, '', 'สต๊อกตั้งต้น');
   }
   audit_(user, existing ? 'product.update' : 'product.create', rec.id, { name: rec.name, barcode: rec.barcode });
   return withStock_(rec, stockMap_(d.shop_id));

@@ -58,7 +58,7 @@ function saleCreate_(user, d) {
     var p = prodById[pid];
     if (!p || !p.active) throw ApiError_('NOT_FOUND', 'มีสินค้าที่ไม่พบหรือปิดขายแล้วในตะกร้า');
     var have = stock[pid] || 0;
-    if (want[pid] > have) short.push({ product_id: pid, name: p.name, have: have, want: want[pid] });
+    if (!p.no_stock && want[pid] > have) short.push({ product_id: pid, name: p.name, have: have, want: want[pid] });
     var price = customer && customer.type === 'teacher' ? p.price_teacher : p.price_student;
     var lt = round2_(price * want[pid]);
     total = round2_(total + lt);
@@ -79,7 +79,7 @@ function saleCreate_(user, d) {
     return { id: newId_('itm'), sale_id: saleId, shop_id: shop.id, product_id: l.p.id, barcode: l.p.barcode, name: l.p.name,
       qty: l.qty, unit_price: l.price, cost: l.p.cost, line_total: l.line };
   }));
-  appendRows_('StockMovements', lines.map(function (l) {
+  appendRows_('StockMovements', lines.filter(function (l) { return !l.p.no_stock; }).map(function (l) {
     return { id: newId_('mov'), shop_id: shop.id, product_id: l.p.id, type: 'sale', qty: -l.qty, ref: saleId, note: '', created_at: now, created_by: user.id };
   }));
   if (method === 'credit') {
@@ -127,7 +127,9 @@ function saleVoid_(user, d) {
   var reason = String(d.reason || '').trim();
   if (!reason) throw ApiError_('BAD_REQUEST', 'กรุณาระบุเหตุผลที่ยกเลิก');
   var now = nowIso_();
-  appendRows_('StockMovements', readAll_('SaleItems').filter(function (i) { return i.sale_id === s.id; }).map(function (i) {
+  var tracked = {};
+  readAll_('Products').forEach(function (p) { if (!p.no_stock) tracked[p.id] = true; });
+  appendRows_('StockMovements', readAll_('SaleItems').filter(function (i) { return i.sale_id === s.id && tracked[i.product_id]; }).map(function (i) {
     return { id: newId_('mov'), shop_id: s.shop_id, product_id: i.product_id, type: 'void', qty: i.qty, ref: s.id, note: 'ยกเลิกบิล ' + s.bill_no, created_at: now, created_by: user.id };
   }));
   if (s.method === 'credit') {

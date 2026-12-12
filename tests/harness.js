@@ -59,7 +59,7 @@ function createEnv() {
   };
   vm.createContext(sandbox);
   const dir = path.join(__dirname, '..', 'apps-script');
-  for (const f of ['Config', 'Db', 'Auth', 'Users', 'Products', 'Customers', 'Sales', 'Api', 'Setup']) {
+  for (const f of ['Config', 'Db', 'Auth', 'Users', 'Products', 'Customers', 'Sales', 'Preorders', 'Api', 'Setup']) {
     vm.runInContext(fs.readFileSync(path.join(dir, f + '.gs'), 'utf8'), sandbox, { filename: f + '.gs' });
   }
   // ส่งผ่าน JSON เหมือนจริง (ผลลัพธ์จาก vm เป็นคนละ realm กับเทสต์)
