@@ -194,3 +194,15 @@ test('setup ใช้ไฟล์ Sheets และโฟลเดอร์ที
   const folder = env.sheets.Settings.data.find(r => r[0] === 'image_folder_id');
   assert.equal(folder[1], 'EXISTING_FOLDER');
 });
+
+test('showSetupInfo/useLocalPreset: ตรวจไฟล์ที่ผูกอยู่ และย้ายไปใช้ไฟล์ใน Local ได้', () => {
+  const env = createEnv();
+  assert.match(env.run('showSetupInfo()'), /ยังไม่ได้ผูก/);
+  env.run('setupSystem()');                                        // สร้างไฟล์ใหม่ก่อน (ยังไม่มี Local)
+  assert.match(env.run('showSetupInfo()'), /ผู้ดูแลที่ใช้งานอยู่ 1 คน/);
+  env.run("var PRESET_SHEET_ID = 'MY_SHEET'; var PRESET_IMAGE_FOLDER_ID = 'MY_FOLDER';");
+  assert.match(env.run('showSetupInfo()'), /ไม่ตรงกับ PRESET_SHEET_ID/);
+  env.run('useLocalPreset()');
+  assert.equal(env.props.SHEET_ID, 'MY_SHEET');
+  assert.match(env.run('showSetupInfo()'), /ตรงกับ PRESET_SHEET_ID/);
+});

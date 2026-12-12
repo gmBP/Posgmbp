@@ -72,3 +72,36 @@ function ensureSchema_() {
   var blank = ss.getSheetByName('Sheet1') || ss.getSheetByName('ชีต1');
   if (blank && ss.getSheets().length > 1) ss.deleteSheet(blank);
 }
+
+/**
+ * ตรวจว่าระบบนี้ผูกกับไฟล์ Sheets ไหน มีผู้ใช้กี่คน (รันแล้วดูที่ Execution log) ไม่แก้ไขอะไร
+ */
+function showSetupInfo() {
+  var lines = [];
+  var id = PropertiesService.getScriptProperties().getProperty('SHEET_ID');
+  lines.push('เวอร์ชันโค้ด: ' + APP_VERSION);
+  if (!id) { lines.push('ยังไม่ได้ผูกกับไฟล์ Sheets (ยังไม่เคยรัน setupSystem)'); console.log(lines.join('\n')); return lines.join('\n'); }
+  _ss = SpreadsheetApp.openById(id);
+  lines.push('ไฟล์ที่ผูกอยู่: ' + _ss.getUrl());
+  var preset = typeof PRESET_SHEET_ID !== 'undefined' ? PRESET_SHEET_ID : '';
+  lines.push(preset ? (preset === id ? 'ตรงกับ PRESET_SHEET_ID ในไฟล์ Local' : 'ไม่ตรงกับ PRESET_SHEET_ID ในไฟล์ Local (ถ้าต้องการใช้ไฟล์ใน Local ให้รัน useLocalPreset)') : 'ไม่มีไฟล์ Local หรือไม่ได้ตั้ง PRESET_SHEET_ID');
+  lines.push('แท็บ: ' + _ss.getSheets().map(function (s) { return s.getName(); }).join(', '));
+  try {
+    var users = readAll_('Users');
+    lines.push('ผู้ใช้ทั้งหมด ' + users.length + ' คน, ผู้ดูแลที่ใช้งานอยู่ ' + users.filter(function (u) { return u.role === 'admin' && u.active; }).length + ' คน');
+  } catch (e) { lines.push('อ่านตารางผู้ใช้ไม่ได้: ' + e.message); }
+  console.log(lines.join('\n'));
+  return lines.join('\n');
+}
+
+/**
+ * ย้ายไปใช้ไฟล์/โฟลเดอร์ใน Local.gs (PRESET_*) แล้วติดตั้งใหม่ในไฟล์นั้น
+ * ใช้เมื่อ setupSystem เคยสร้างไฟล์ใหม่ไปก่อนที่จะใส่ Local.gs (ข้อมูลในไฟล์เก่าไม่ถูกย้าย ถ้าไฟล์เก่าเพิ่งตั้งค่าใหม่ๆ ไม่มีอะไรสูญเสีย)
+ * ผลคือได้ PIN ผู้ดูแลระบบใหม่ใน Execution log
+ */
+function useLocalPreset() {
+  if (typeof PRESET_SHEET_ID === 'undefined' || !PRESET_SHEET_ID) throw new Error('ยังไม่ได้ตั้ง PRESET_SHEET_ID ในไฟล์ Local');
+  PropertiesService.getScriptProperties().setProperty('SHEET_ID', PRESET_SHEET_ID);
+  _ss = null;
+  return setupSystem();
+}

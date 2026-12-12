@@ -3,7 +3,7 @@
 const vm = require('vm'), fs = require('fs'), path = require('path'), crypto = require('crypto');
 
 function makeSheet(name) {
-  const sh = { name, data: [], frozen: 0 };
+  const sh = { name, data: [], frozen: 0, getName: () => name };
   const range = (r, c, nr, nc) => ({
     getValues: () => Array.from({ length: nr }, (_, i) => Array.from({ length: nc }, (_, j) => (sh.data[r - 1 + i] || [])[c - 1 + j] ?? '')),
     setValues(vals) {
