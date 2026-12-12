@@ -65,12 +65,37 @@ function ensureSchema_() {
   Object.keys(SCHEMA).forEach(function (name) {
     var sh = ss.getSheetByName(name) || ss.insertSheet(name);
     var cols = SCHEMA[name];
+    migrateColumns_(sh, cols);
     sh.getRange(1, 1, sh.getMaxRows(), cols.length).setNumberFormat('@');
     sh.getRange(1, 1, 1, cols.length).setValues([cols]).setFontWeight('bold').setBackground('#FACC15');
     sh.setFrozenRows(1);
   });
   var blank = ss.getSheetByName('Sheet1') || ss.getSheetByName('ชีต1');
   if (blank && ss.getSheets().length > 1) ss.deleteSheet(blank);
+}
+
+/**
+ * ถ้าแท็บเดิมมีหัวคอลัมน์ไม่ตรงลำดับกับ SCHEMA (เช่น เพิ่มคอลัมน์ใหม่แทรกกลางตาราง)
+ * ให้ย้ายข้อมูลตามชื่อคอลัมน์ให้ตรงลำดับใหม่ก่อน ไม่ให้ข้อมูลเลื่อนไปอยู่ใต้หัวผิดช่อง
+ * คอลัมน์ที่ไม่อยู่ใน SCHEMA (ผู้ใช้เพิ่มเอง) จะเก็บไว้ต่อท้าย ไม่ลบ
+ */
+function migrateColumns_(sh, cols) {
+  var lastRow = sh.getLastRow(), lastCol = sh.getLastColumn ? sh.getLastColumn() : 0;
+  if (lastRow < 1 || lastCol < 1) return;
+  var old = sh.getRange(1, 1, 1, lastCol).getValues()[0].map(function (h) { return String(h); });
+  if (!old.some(function (h) { return h; })) return;
+  if (cols.every(function (c, i) { return old[i] === c; })) return;           // ลำดับตรงอยู่แล้ว (อาจมีคอลัมน์เกินต่อท้าย)
+  var idx = {}; old.forEach(function (h, i) { if (h && idx[h] === undefined) idx[h] = i; });
+  var extras = old.filter(function (h, i) { return h && cols.indexOf(h) < 0 && idx[h] === i; });
+  var data = lastRow > 1 ? sh.getRange(2, 1, lastRow - 1, lastCol).getValues() : [];
+  var width = cols.length + extras.length;
+  var out = data.map(function (r) {
+    return cols.map(function (c) { return idx[c] === undefined ? '' : r[idx[c]]; })
+      .concat(extras.map(function (h) { return r[idx[h]]; }));
+  });
+  if (data.length) sh.getRange(2, 1, data.length, Math.max(lastCol, width)).clearContent();
+  sh.getRange(1, 1, 1, width).setValues([cols.concat(extras)]);
+  if (out.length) sh.getRange(2, 1, out.length, width).setValues(out);
 }
 
 /**

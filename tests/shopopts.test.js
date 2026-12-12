@@ -65,3 +65,19 @@ test('ไม่แยกราคาครู/นักเรียน: ใช�
   save({ split_prices: false });
   assert.equal(sell({ customer_id: teacher.id }).data.total, 10);
 });
+
+test('setupSystem: คอลัมน์ใหม่แทรกกลางตาราง ข้อมูลเดิมต้องไม่เลื่อน (ย้ายตามชื่อคอลัมน์)', () => {
+  const { env, shop } = setup();
+  const sh = env.sheets.Shops;
+  // จำลองชีตเก่า: ยังไม่มีคอลัมน์ options และมีคอลัมน์ที่ผู้ใช้เพิ่มเองต่อท้าย
+  const old = ['id', 'name', 'code', 'receipt_header', 'receipt_footer', 'active', 'created_at', 'created_by', 'หมายเหตุของฉัน'];
+  sh.data = [old, [shop.id, 'ร้านเก่า', 'OLD', 'หัว', 'ท้าย', 'Y', '2026-01-02T03:04:05+07:00', 'setup', 'โน้ต']];
+  env.run('setupSystem()');
+  const s = env.call('shop.list', {}, env.token).data[0];
+  assert.equal(s.name, 'ร้านเก่า'); assert.equal(s.receipt_footer, 'ท้าย'); assert.equal(s.active, true);
+  assert.deepEqual(sh.data[0].slice(0, 9), ['id', 'name', 'code', 'receipt_header', 'receipt_footer', 'options', 'active', 'created_at', 'created_by']);
+  assert.equal(sh.data[0][9], 'หมายเหตุของฉัน');
+  assert.equal(sh.data[1][6], 'Y'); assert.equal(sh.data[1][7], '2026-01-02T03:04:05+07:00'); assert.equal(sh.data[1][9], 'โน้ต');
+  // รันซ้ำ ไม่เปลี่ยนอะไร
+  const before = JSON.stringify(sh.data); env.run('setupSystem()'); assert.equal(JSON.stringify(sh.data), before);
+});

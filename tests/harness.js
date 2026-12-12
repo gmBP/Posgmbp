@@ -13,11 +13,12 @@ function makeSheet(name) {
       });
       return this;
     },
-    setNumberFormat() { return this; }, setFontWeight() { return this; }, setBackground() { return this; }
+    setNumberFormat() { return this; }, clearContent() { for (let i = 0; i < nr; i++) for (let j = 0; j < nc; j++) if (sh.data[r - 1 + i]) sh.data[r - 1 + i][c - 1 + j] = ''; return this; }, setFontWeight() { return this; }, setBackground() { return this; }
   });
   sh.getRange = range;
   sh.getDataRange = () => { const w = Math.max(0, ...sh.data.map(r => r.length)); return range(1, 1, sh.data.length, w); };
   sh.getLastRow = () => sh.data.length;
+  sh.getLastColumn = () => Math.max(0, ...sh.data.map(r => r.length));
   sh.getMaxRows = () => 1000;
   sh.setFrozenRows = n => { sh.frozen = n; };
   sh.deleteRow = r => { sh.data.splice(r - 1, 1); };
