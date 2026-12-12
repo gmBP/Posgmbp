@@ -21,7 +21,7 @@
   PosViews.sale = function () {
     var S = U().S, esc = U().esc, $ = U().$;
     if (!S.shopId) { $('#main').innerHTML = '<div class="warn">ยังไม่มีหน่วยงานที่คุณใช้ได้ ให้ผู้ดูแลระบบกำหนดให้ก่อน</div>'; return; }
-    $('#main').innerHTML = '<div class="sale"><div><div class="bar"><input class="grow" id="sq" type="search" placeholder="สแกนบาร์โค้ด/บัตร หรือพิมพ์ชื่อสินค้า" autocomplete="off"><button class="btn" id="cam" title="สแกนด้วยกล้อง">📷 สแกน</button>' +
+    $('#main').innerHTML = '<div class="sale"><div><div class="bar"><input class="grow" id="sq" type="search" placeholder="สแกนบาร์โค้ด/บัตร หรือพิมพ์ชื่อสินค้า" autocomplete="off"><button class="btn" id="cam" title="สแกนด้วยกล้อง">' + U().ico('camera') + ' สแกน</button>' +
       '<select id="scat" style="width:auto"><option value="">ทุกหมวด</option>' + S.cats.filter(function (c) { return c.active; }).map(function (c) { return '<option value="' + esc(c.id) + '"' + (c.id === C.cat ? ' selected' : '') + '>' + esc(c.name) + '</option>'; }).join('') + '</select></div><div id="plist"></div></div>' +
       '<div class="card cartpane" id="cartpane"></div></div><div id="cartbar"></div>';
     var q = $('#sq'); q.value = C.q;
@@ -77,27 +77,30 @@
   /** สแกนจากกล้อง: คืนข้อความสั้นๆ แสดงใต้กล้อง (กล้องเปิดค้างไว้สแกนต่อได้) */
   function scanCam(code) {
     var hit = U().S.products.filter(function (p) { return p.active && p.barcode === code; })[0];
-    if (hit) { add(hit.id); drawProducts(); var ln = C.lines.filter(function (x) { return x.product_id === hit.id; })[0]; return '✓ ' + hit.name + ' (ในตะกร้า ' + (ln ? ln.qty : 1) + ' ชิ้น)'; }
+    if (hit) { add(hit.id); drawProducts(); var ln = C.lines.filter(function (x) { return x.product_id === hit.id; })[0]; return hit.name + ' (ในตะกร้า ' + (ln ? ln.qty : 1) + ' ชิ้น)'; }
     return U().api('customer.byCode', { code: code }).then(function (c) {
-      setCust(c); return '✓ ผู้ซื้อ: ' + c.name;
+      setCust(c); return 'ผู้ซื้อ: ' + c.name;
     }, function () { return 'ไม่พบสินค้าหรือบัตร ' + code; });
   }
 
   function setCust(c) { C.cust = c; drawCart(); drawProducts(); }
 
+  var lastN = 0;
   function drawCart() {
     var esc = U().esc, $ = U().$, pane = $('#cartpane'), bar = $('#cartbar'); if (!pane) return;
     var t = total(), n = count();
     pane.className = 'card cartpane' + (C.open ? ' open' : '');
-    bar.innerHTML = '<span>ตะกร้า (' + n + ')</span><span>฿' + money(t) + ' ▲</span>';
+    bar.className = n ? 'has' : ''; bar.setAttribute('aria-label', 'ตะกร้า ' + n + ' ชิ้น');
+    bar.innerHTML = U().ico('cart') + (n ? '<i class="cnt">' + n + '</i><span class="tot">฿' + money(t) + '</span>' : '');
+    if (n !== lastN) { if (n > lastN) { bar.classList.add('pop'); } lastN = n; }
     pane.innerHTML = '<div class="bar"><h3 class="grow">ตะกร้า</h3><button class="btn line sm" id="holds">บิลที่พัก' + (C.holds.length ? ' (' + C.holds.length + ')' : '') + '</button>' +
-      '<button class="btn line sm" id="closeCart" style="display:' + (C.open ? '' : 'none') + '">ย่อ ▼</button></div>' +
+      '<button class="btn line sm" id="closeCart" style="display:' + (C.open ? '' : 'none') + '">ย่อ ' + U().ico('down') + '</button></div>' +
       '<div class="bar"><span class="muted grow">ผู้ซื้อ: <b style="color:var(--ink)">' + (C.cust ? esc(C.cust.name) + ' (' + (C.cust.type === 'teacher' ? 'ครู' : 'นักเรียน') + ')' : 'ไม่ระบุ') + '</b></span><button class="btn line sm" id="pickCust">เลือก</button></div>' +
       (C.cust && C.cust.balance > 0 ? '<div class="warn">มียอดค้างชำระ ฿' + money(C.cust.balance) + '</div>' : '') +
       (C.lines.length ? C.lines.map(function (l) {
         var p = prod(l.product_id); if (!p) return '';
         return '<div class="line-i"><div><div>' + esc(p.name) + '</div><div class="muted">฿' + money(priceOf(p)) + ' × ' + l.qty + ' = ฿' + money(priceOf(p) * l.qty) + '</div></div>' +
-          '<div class="qty"><button data-d="-1" data-id="' + esc(l.product_id) + '" aria-label="ลด">−</button><b>' + l.qty + '</b><button data-d="1" data-id="' + esc(l.product_id) + '" aria-label="เพิ่ม">+</button><button data-d="x" data-id="' + esc(l.product_id) + '" aria-label="ลบ">✕</button></div></div>';
+          '<div class="qty"><button data-d="-1" data-id="' + esc(l.product_id) + '" aria-label="ลด">−</button><b>' + l.qty + '</b><button data-d="1" data-id="' + esc(l.product_id) + '" aria-label="เพิ่ม">+</button><button data-d="x" data-id="' + esc(l.product_id) + '" aria-label="ลบ">' + U().ico('x') + '</button></div></div>';
       }).join('') : '<div class="muted" style="padding:16px 0">ยังไม่มีสินค้า สแกนหรือแตะสินค้าเพื่อเพิ่ม</div>') +
       '<div class="total"><span>รวม</span><span>฿' + money(t) + '</span></div>' +
       '<div class="bar"><button class="btn line" id="hold"' + (C.lines.length ? '' : ' disabled') + '>พักบิล</button><button class="btn line" id="clear"' + (C.lines.length ? '' : ' disabled') + '>ล้าง</button><button class="btn grow" id="pay"' + (C.lines.length ? '' : ' disabled') + '>ชำระเงิน</button></div>';

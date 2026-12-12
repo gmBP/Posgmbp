@@ -22,7 +22,7 @@
   function picker(el, onPick, hint, allItems) {
     var pool = function () { return allItems ? U().S.products.filter(function (p) { return p.active; }) : tracked(); };
     var esc = U().esc;
-    el.innerHTML = '<div class="bar"><input class="grow" id="pk" type="search" placeholder="' + esc(hint || 'สแกน/พิมพ์ชื่อหรือบาร์โค้ด แล้วกด Enter') + '" autocomplete="off"><button class="btn" id="pkcam">📷</button></div><div id="pkres"></div>';
+    el.innerHTML = '<div class="bar"><input class="grow" id="pk" type="search" placeholder="' + esc(hint || 'สแกน/พิมพ์ชื่อหรือบาร์โค้ด แล้วกด Enter') + '" autocomplete="off"><button class="btn" id="pkcam">' + U().ico('camera') + '</button></div><div id="pkres"></div>';
     var q = U().$('#pk'), res = U().$('#pkres');
     function find(text) {
       text = text.toLowerCase();
@@ -44,7 +44,7 @@
       PosScan.open({ title: 'สแกนสินค้า', continuous: true, onCode: function (code) {
         var p = pool().filter(function (x) { return x.barcode === code; })[0];
         if (!p) return 'ไม่พบสินค้า ' + code;
-        onPick(p); return '✓ ' + p.name;
+        onPick(p); return p.name;
       } });
     };
     if (window.matchMedia('(hover:hover)').matches) q.focus();

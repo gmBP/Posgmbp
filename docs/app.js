@@ -5,6 +5,16 @@
   var S = { user: null, shops: [], shopId: '', settings: {}, view: 'sale', cats: [], products: [], q: '', cat: '', showOff: false, users: [], allShops: [] };
 
   // ---------- ตัวช่วย ----------
+  /** ไอคอนเส้นบางแบบมินิมอล (SVG ในตัว สีตามตัวอักษร) */
+  var ICONS = {
+    camera: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
+    cart: '<path d="M3 4h2.5l2.2 10.5h10.3L20 7H6.5"/><circle cx="9" cy="19" r="1.4"/><circle cx="17" cy="19" r="1.4"/>',
+    check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+    x: '<path d="M6 6l12 12M18 6L6 18"/>',
+    back: '<path d="M21 5H9l-6 7 6 7h12z"/><path d="M13 9.5l5 5M18 9.5l-5 5"/>',
+    down: '<path d="M6 9.5l6 6 6-6"/>'
+  };
+  function ico(n) { return '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">' + (ICONS[n] || '') + '</svg>'; }
   function esc(s) { return String(s === undefined || s === null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function $(sel, root) { return (root || document).querySelector(sel); }
   function baht(n) { return Number(n || 0).toLocaleString('th-TH', { minimumFractionDigits: 0, maximumFractionDigits: 2 }); }
@@ -23,7 +33,7 @@
   function renderLogin() {
     $app.innerHTML = '<div class="login"><h1>POS gmBP</h1><div class="muted">ร้านค้าโรงเรียน</div>' +
       '<div class="dots" id="dots"></div><div class="pad">' +
-      [1, 2, 3, 4, 5, 6, 7, 8, 9, '⌫', 0, '✓'].map(function (k) { return '<button data-k="' + k + '" aria-label="' + k + '">' + k + '</button>'; }).join('') +
+      [1, 2, 3, 4, 5, 6, 7, 8, 9, '⌫', 0, '✓'].map(function (k) { return '<button data-k="' + k + '" aria-label="' + (k === '⌫' ? 'ลบ' : k === '✓' ? 'ตกลง' : k) + '">' + (k === '⌫' ? ico('back') : k === '✓' ? ico('check') : k) + '</button>'; }).join('') +
       '</div><div class="err" id="lerr"></div></div>';
     drawDots();
     $app.querySelectorAll('.pad button').forEach(function (b) { b.onclick = function () { key(b.dataset.k); }; });
@@ -92,7 +102,7 @@
   // ---------- สินค้า ----------
   function renderProducts() {
     if (!S.shopId) { $('#main').innerHTML = '<div class="warn">ยังไม่มีหน่วยงานที่คุณใช้ได้ ให้ผู้ดูแลระบบกำหนดให้ก่อน</div>'; return; }
-    $('#main').innerHTML = '<div class="bar"><input class="grow" id="q" type="search" placeholder="ค้นหาชื่อ หรือสแกนบาร์โค้ดแล้วกด Enter" value="' + esc(S.q) + '" autocomplete="off"><button class="btn line" id="cam" title="สแกนด้วยกล้อง">📷</button>' +
+    $('#main').innerHTML = '<div class="bar"><input class="grow" id="q" type="search" placeholder="ค้นหาชื่อ หรือสแกนบาร์โค้ดแล้วกด Enter" value="' + esc(S.q) + '" autocomplete="off"><button class="btn line" id="cam" title="สแกนด้วยกล้อง">' + ico('camera') + '</button>' +
       '<select id="cat" style="width:auto"><option value="">ทุกหมวด</option>' + S.cats.filter(function (c) { return c.active; }).map(function (c) { return '<option value="' + esc(c.id) + '"' + (c.id === S.cat ? ' selected' : '') + '>' + esc(c.name) + '</option>'; }).join('') + '</select>' +
       (isManager() ? '<button class="btn" id="add">+ เพิ่มสินค้า</button><button class="btn line" id="imp">นำเข้า CSV</button>' : '') + '</div>' +
       '<label style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" id="off" style="width:auto"' + (S.showOff ? ' checked' : '') + '> แสดงสินค้าที่ปิดขาย</label><div id="list" style="margin-top:10px"></div>';
@@ -324,7 +334,7 @@
     };
   }
 
-  window.PosUI = { S: S, esc: esc, $: $, baht: baht, toast: toast, modal: modal, api: api, fail: fail, isManager: isManager, isAdmin: isAdmin,
+  window.PosUI = { ico: ico, S: S, esc: esc, $: $, baht: baht, toast: toast, modal: modal, api: api, fail: fail, isManager: isManager, isAdmin: isAdmin,
     loadShopData: loadShopData, render: render, catName: catName };
 
   // ---------- เริ่มต้น ----------

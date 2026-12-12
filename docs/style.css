@@ -92,8 +92,13 @@ tr.click{cursor:pointer}
   .sale{grid-template-columns:1fr}
   .cartpane{display:none;position:fixed;inset:auto 0 0 0;z-index:15;max-height:80vh;overflow:auto;padding-bottom:calc(16px + env(safe-area-inset-bottom));border-radius:18px 18px 0 0;margin:0;box-shadow:0 -6px 24px rgba(0,0,0,.25)}
   .cartpane.open{display:block}
-  #cartbar{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:14;background:var(--ink);color:#fff;min-height:64px;box-sizing:border-box;padding:18px 16px calc(18px + env(safe-area-inset-bottom));font-size:18px;justify-content:space-between;align-items:center;border-top:3px solid var(--y);font-weight:600;cursor:pointer}
-  main{padding-bottom:calc(96px + env(safe-area-inset-bottom))}
+  #cartbar{display:flex;position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:14;width:60px;height:60px;border-radius:50%;background:var(--y);color:var(--ink);border:2px solid var(--ink);box-shadow:0 4px 14px rgba(0,0,0,.3);justify-content:center;align-items:center;cursor:pointer}
+  #cartbar .ico{width:28px;height:28px}
+  #cartbar .cnt{position:absolute;top:-6px;right:-6px;min-width:22px;height:22px;box-sizing:border-box;padding:0 5px;border-radius:11px;background:var(--red);color:#fff;font:700 13px/22px system-ui,sans-serif;font-style:normal;text-align:center}
+  #cartbar .tot{position:absolute;right:100%;top:50%;transform:translateY(-50%);margin-right:8px;background:var(--ink);color:#fff;border-radius:8px;padding:2px 8px;font:700 13px/1.4 system-ui,sans-serif;white-space:nowrap}
+  #cartbar.pop{animation:pop .3s}
+  @keyframes pop{50%{transform:scale(1.18)}}
+  main{padding-bottom:calc(110px + env(safe-area-inset-bottom))}
 }
 @media print{
   body>*:not(#print-area){display:none!important}
@@ -118,3 +123,6 @@ tr.click{cursor:pointer}
 
 .scanok{position:absolute;left:8px;right:8px;bottom:8px;padding:10px 12px;border-radius:10px;font-weight:700;text-align:center;color:#fff;opacity:0;transform:translateY(6px);transition:opacity .12s,transform .12s;pointer-events:none}
 .scanok.show{opacity:1;transform:none}.scanok.good{background:#15803d}.scanok.bad{background:var(--red)}
+
+.ico{width:1.2em;height:1.2em;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;vertical-align:-.2em}
+.pad button .ico{width:26px;height:26px}

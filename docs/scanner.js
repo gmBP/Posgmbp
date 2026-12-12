@@ -84,7 +84,7 @@
       var now = Date.now(), same = code === last && now - lastSeen < 1000;
       last = code; lastSeen = now;                         // ยังเห็นรหัสเดิมค้างอยู่ = ไม่นับซ้ำ ต้องเลื่อนออกจากกล้องก่อนถึงนับใหม่
       if (same) return;
-      flash('✓ สแกนติดแล้ว', true); beep(true);
+      flash('สแกนติดแล้ว', true); beep(true);
       var r = opts.onCode ? opts.onCode(code) : '';
       Promise.resolve(r).then(function (t) {
         if (t) { msg.textContent = t; flash(t, !/^ไม่พบ/.test(t)); if (/^ไม่พบ/.test(t)) beep(false); }
