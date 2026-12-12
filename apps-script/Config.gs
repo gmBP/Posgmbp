@@ -15,7 +15,7 @@ var SCHEMA = {
   StockMovements: ['id', 'shop_id', 'product_id', 'type', 'qty', 'ref', 'note', 'created_at', 'created_by'],
   AuditLog: ['id', 'at', 'user_id', 'action', 'target', 'detail'],
   // เฟส 2
-  Customers: ['id', 'code', 'name', 'type', 'group_name', 'active', 'created_at', 'created_by'],
+  Customers: ['id', 'code', 'name', 'type', 'group_name', 'active', 'created_at', 'created_by', 'purged_at'],
   Sales: ['id', 'shop_id', 'bill_no', 'request_id', 'customer_id', 'customer_name', 'customer_type', 'method',
     'subtotal', 'total', 'received', 'change', 'status', 'note', 'created_at', 'created_by',
     'void_at', 'void_by', 'void_reason'],

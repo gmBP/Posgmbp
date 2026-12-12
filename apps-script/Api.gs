@@ -22,6 +22,7 @@ var ACTIONS = {
   'customer.byCode': { roles: STAFF_ALL, fn: customerByCode_ },
   'customer.save':   { roles: MANAGERS, write: true, fn: customerSave_ },
   'customer.import': { roles: MANAGERS, write: true, fn: customerImport_ },
+  'customer.purge':  { roles: ADMIN, write: true, fn: customerPurge_ },
   'sale.create':     { roles: STAFF_ALL, write: true, fn: saleCreate_ },
   'sale.get':        { roles: STAFF_ALL, fn: saleGet_ },
   'sale.list':       { roles: STAFF_ALL, fn: saleList_ },

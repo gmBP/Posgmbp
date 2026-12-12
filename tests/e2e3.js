@@ -69,6 +69,16 @@ for (const [c, n, g] of [['S001', 'เด็กชายเอ', 'ป.6/1'], ['S
   await page.click('#done');
   await page.click('#flt button[data-s="done"]');
   await page.waitForFunction(() => /รับแล้ว/.test(document.getElementById('pbody').textContent));
+  // ล้างข้อมูลปลายปี: ต้องตรวจสอบและพิมพ์ยืนยันก่อน
+  await page.click('.nav button[data-v="customers"]'); await page.waitForSelector('#purge'); await page.click('#purge');
+  await page.waitForSelector('input[data-k]'); for (const b of await page.locator('input[data-k]').all()) await b.check();
+  assert.equal(await page.isDisabled('#go'), true);
+  await page.click('#chk'); await page.waitForFunction(() => /จะล้าง/.test(document.getElementById('pre').textContent));
+  assert.equal(await page.isDisabled('#go'), true);
+  await page.fill('#cf', 'ล้างข้อมูล'); assert.equal(await page.isDisabled('#go'), false);
+  assert.match(await page.textContent('#pre'), /ข้าม \(มีพรีออเดอร์ที่ยังไม่จบ\) 1 คน/);   // เด็กหญิงบียังรอดำเนินการ
+  await page.click('#go');
+  await page.waitForFunction(() => /ล้างข้อมูลแล้ว 1 คน/.test(document.getElementById('toast').textContent));
   assert.deepEqual(errors, []);
   await browser.close(); srv.close(); console.log('E2E3 OK');
 })().catch(e => { console.error(e); process.exit(1); });

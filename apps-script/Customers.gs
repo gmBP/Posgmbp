@@ -14,6 +14,7 @@ function customerList_(user, d) {
   d = d || {};
   var q = String(d.q || '').trim().toLowerCase(), bal = balanceMap_();
   return readAll_('Customers').filter(function (c) {
+    if (c.purged_at) return false;
     if (!d.include_inactive && !c.active) return false;
     if (d.type && c.type !== d.type) return false;
     return !q || c.name.toLowerCase().indexOf(q) >= 0 || c.code.toLowerCase().indexOf(q) >= 0 || c.group_name.toLowerCase().indexOf(q) >= 0;
@@ -48,6 +49,7 @@ function customerSave_(user, d) {
   var all = readAll_('Customers');
   var existing = d.id ? all.filter(function (c) { return c.id === d.id; })[0] : null;
   if (d.id && !existing) throw ApiError_('NOT_FOUND', 'ไม่พบรายชื่อ');
+  if (existing && existing.purged_at) throw ApiError_('PURGED', 'รายชื่อนี้ถูกล้างข้อมูลแล้ว แก้ไขไม่ได้');
   var dup = all.filter(function (c) { return c.code === n.code && (!existing || c.id !== existing.id); })[0];
   if (dup) throw ApiError_('DUPLICATE', 'รหัสนี้ใช้กับ "' + dup.name + '" แล้ว');
   var rec = existing || { id: newId_('cus'), created_at: nowIso_(), created_by: user.id, active: true };
@@ -88,4 +90,53 @@ function customerImport_(user, d) {
   appendRows_('Customers', toAdd);
   audit_(user, 'customer.import', '', { create: create, update: update });
   return { dry_run: false, create: create, update: update };
+}
+
+/**
+ * ล้างข้อมูลส่วนบุคคลปลายปี (เช่น นักเรียนที่จบ/ย้ายออก) เฉพาะผู้ดูแลระบบ
+ * - ไม่ลบแถว: ชื่อ/รหัส/ชั้น ถูกแทนที่ด้วยข้อความกลาง ปิดใช้งาน เพื่อให้ยอดขายและบัญชีย้อนหลังยังครบ แต่ไม่ผูกกับตัวบุคคล
+ * - ล้างชื่อในบิล, ประวัติการแก้ไขรายชื่อ (AuditLog), พรีออเดอร์ (ชื่อ ชั้น เบอร์โทร เหตุผล หมายเหตุ และบันทึกการติดตาม), และบิลที่พักไว้
+ * - ข้ามคนที่ยังมียอดค้าง/ยอดเครดิต หรือมีพรีออเดอร์ที่ยังไม่จบ (ต้องเคลียร์ก่อน)
+ * d: { ids:[customer id], dry_run?, confirm? } ต้องส่ง confirm: true ถึงจะลบจริง
+ */
+var PURGED_NAME = '(ล้างข้อมูลแล้ว)';
+
+function customerPurge_(user, d) {
+  d = d || {};
+  if (!Array.isArray(d.ids) || !d.ids.length) throw ApiError_('BAD_REQUEST', 'ยังไม่ได้เลือกรายชื่อ');
+  if (d.ids.length > 2000) throw ApiError_('TOO_LARGE', 'เลือกได้ครั้งละไม่เกิน 2,000 คน');
+  var want = {}; d.ids.forEach(function (id) { want[id] = true; });
+  var bal = balanceMap_(), open = {};
+  readAll_('Preorders').forEach(function (p) { if (want[p.customer_id] && p.status !== 'done' && p.status !== 'cancelled') open[p.customer_id] = true; });
+  var ok = [], skipBalance = [], skipOpen = [];
+  readAll_('Customers').forEach(function (c) {
+    if (!want[c.id] || c.purged_at) return;
+    if (bal[c.id]) skipBalance.push({ id: c.id, name: c.name, balance: bal[c.id] });
+    else if (open[c.id]) skipOpen.push({ id: c.id, name: c.name });
+    else ok.push(c);
+  });
+  var summary = { purge: ok.length, skipped_balance: skipBalance, skipped_open_preorder: skipOpen };
+  if (d.dry_run || d.confirm !== true) { summary.dry_run = true; return summary; }
+
+  var now = nowIso_(), okIds = {};
+  ok.forEach(function (c) {
+    okIds[c.id] = true;
+    c.name = PURGED_NAME; c.code = 'purged_' + c.id; c.group_name = ''; c.active = false; c.purged_at = now;
+    updateRow_('Customers', c);
+  });
+  var poIds = {};
+  readAll_('Sales').forEach(function (s) { if (okIds[s.customer_id]) { s.customer_name = PURGED_NAME; updateRow_('Sales', s); } });
+  readAll_('Preorders').forEach(function (p) {
+    if (!okIds[p.customer_id]) return;
+    poIds[p.id] = true;
+    p.customer_name = PURGED_NAME; p.group_name = ''; p.contact_phone = ''; p.reason = ''; p.note = ''; p.cancel_reason = '';
+    updateRow_('Preorders', p);
+  });
+  readAll_('PreorderLog').forEach(function (l) { if (poIds[l.preorder_id] && l.note) { l.note = ''; updateRow_('PreorderLog', l); } });
+  readAll_('AuditLog').forEach(function (a) { if (okIds[a.target] && a.detail) { a.detail = ''; updateRow_('AuditLog', a); } });   // ประวัติการสร้าง/แก้ไขเก็บชื่อไว้
+  var holds = readAll_('Holds').filter(function (h) { return okIds[h.customer_id]; }).sort(function (a, b) { return b._row - a._row; });
+  holds.forEach(function (h) { sheet_('Holds').deleteRow(h._row); });
+  audit_(user, 'customer.purge', '', { count: ok.length });   // บันทึกแต่จำนวน ไม่บันทึกชื่อ
+  summary.dry_run = false;
+  return summary;
 }

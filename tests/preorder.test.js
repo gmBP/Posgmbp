@@ -148,3 +148,44 @@ test('แก้รายละเอียด: เปลี่ยนเบอร
   env.call('preorder.status', { id, status: 'cancelled', reason: 'x' }, env.token);
   assert.equal(up({ reason: 'y' }).error.code, 'BAD_TRANSITION');
 });
+
+test('ล้างข้อมูลปลายปี: ลบข้อมูลส่วนตัวทุกที่ ยอดขายยังอยู่ ข้ามคนที่มียอดค้าง/พรีออเดอร์ค้าง', () => {
+  const { env, shop, card, stu, stu2, create } = setup();
+  const t = env.call('customer.save', { code: 'S003', name: 'เด็กชายซี', type: 'student', group_name: 'ป.6/1' }, env.token).data;
+  const sell = (cid, method) => env.call('sale.create', { shop_id: shop, request_id: 'q' + cid + method, method, received: 500, customer_id: cid, items: [{ product_id: card.id, qty: 1 }] }, env.token).data;
+  sell(stu.id, 'cash');                                   // เด็กชายเอ: มีบิลเงินสด + พรีออเดอร์ที่จบแล้ว
+  const po = create({ reason: 'บัตรหาย', contact_phone: '0812345678', note: 'ลับ' }).data;
+  env.call('preorder.follow', { id: po.id, note: 'โทรหาแม่แล้ว' }, env.token);
+  env.call('preorder.status', { id: po.id, status: 'ready' }, env.token);
+  env.call('preorder.pickup', { id: po.id, method: 'cash', received: 100 }, env.token);
+  env.call('hold.save', { shop_id: shop, customer_id: stu.id, items: [{ product_id: card.id, qty: 1 }] }, env.token);
+  sell(stu2.id, 'credit');                                // เด็กหญิงบี: ค้างชำระ -> ต้องถูกข้าม
+  create({ customer_id: t.id });                          // เด็กชายซี: พรีออเดอร์ยังค้าง -> ต้องถูกข้าม
+  const ids = [stu.id, stu2.id, t.id];
+  const dry = env.call('customer.purge', { ids }, env.token).data;
+  assert.equal(dry.dry_run, true); assert.equal(dry.purge, 1);
+  assert.equal(dry.skipped_balance[0].name, 'เด็กหญิงบี'); assert.equal(dry.skipped_open_preorder[0].name, 'เด็กชายซี');
+  assert.equal(env.call('customer.byCode', { code: 'S001' }, env.token).data.name, 'เด็กชายเอ', 'dry-run ต้องไม่แตะข้อมูล');
+  const done = env.call('customer.purge', { ids, confirm: true }, env.token).data;
+  assert.equal(done.purge, 1); assert.equal(done.dry_run, false);
+  assert.equal(env.call('customer.byCode', { code: 'S001' }, env.token).error.code, 'NOT_FOUND');
+  assert.equal(env.call('customer.list', {}, env.token).data.some(c => c.id === stu.id), false);
+  // ข้อมูลส่วนตัวหายจากทุกตาราง แต่ยอดขายยังอยู่
+  const all = JSON.stringify([env.sheets.Sales.data, env.sheets.Preorders.data, env.sheets.PreorderLog.data, env.sheets.Customers.data, env.sheets.Holds.data]);
+  for (const secret of ['เด็กชายเอ', 'S001', '0812345678', 'บัตรหาย', 'โทรหาแม่แล้ว', 'ลับ']) assert.ok(!all.includes(secret), 'ยังเหลือ: ' + secret);
+  assert.equal(env.sheets.Holds.data.length, 1, 'ลบบิลที่พักของคนนี้');
+  const sales = env.call('sale.list', { shop_id: shop }, env.token).data;
+  assert.equal(sales.totals.cash, 100); assert.ok(sales.sales.some(s => s.customer_name === '(ล้างข้อมูลแล้ว)'));
+  // ผู้ที่ถูกข้ามยังอยู่ครบ และ audit ไม่เก็บชื่อ
+  assert.equal(env.call('customer.byCode', { code: 'S002' }, env.token).data.name, 'เด็กหญิงบี');
+  assert.ok(!JSON.stringify(env.sheets.AuditLog.data).includes('เด็กชายเอ'));
+  // ล้างซ้ำ/แก้ไขที่ถูกล้างไม่ได้ และรหัสเดิมใช้สร้างใหม่ได้
+  assert.equal(env.call('customer.purge', { ids: [stu.id], confirm: true }, env.token).data.purge, 0);
+  assert.equal(env.call('customer.save', { id: stu.id, code: 'X', name: 'ก', type: 'student' }, env.token).error.code, 'PURGED');
+  assert.equal(env.call('customer.save', { code: 'S001', name: 'คนใหม่', type: 'student' }, env.token).ok, true);
+  // สิทธิ์: เฉพาะผู้ดูแลระบบ
+  env.call('user.save', { name: 'ผจก', role: 'manager', pin: '2468' }, env.token);
+  const mt = env.call('login', { pin: '2468' }).data.token;
+  assert.equal(env.call('customer.purge', { ids: [stu2.id], confirm: true }, mt).error.code, 'FORBIDDEN');
+  assert.equal(env.call('customer.purge', { ids: [] }, env.token).error.code, 'BAD_REQUEST');
+});

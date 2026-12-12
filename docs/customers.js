@@ -10,12 +10,13 @@
     var $ = U().$;
     $('#main').innerHTML = '<div class="bar"><input class="grow" id="cq" type="search" placeholder="ค้นหาชื่อ รหัส ชั้น" value="' + U().esc(V.q) + '" autocomplete="off">' +
       '<select id="ct" style="width:auto"><option value="">ทุกประเภท</option><option value="student"' + (V.type === 'student' ? ' selected' : '') + '>นักเรียน</option><option value="teacher"' + (V.type === 'teacher' ? ' selected' : '') + '>ครู</option></select>' +
-      '<button class="btn" id="add">+ เพิ่ม</button><button class="btn line" id="imp">นำเข้า CSV</button></div><div id="cbody" class="muted">กำลังโหลด...</div>';
+      '<button class="btn" id="add">+ เพิ่ม</button><button class="btn line" id="imp">นำเข้า CSV</button>' + (U().isAdmin() ? '<button class="btn line" id="purge">ล้างข้อมูลปลายปี</button>' : '') + '</div><div id="cbody" class="muted">กำลังโหลด...</div>';
     var t;
     $('#cq').oninput = function (e) { V.q = e.target.value; clearTimeout(t); t = setTimeout(load, 250); };
     $('#ct').onchange = function (e) { V.type = e.target.value; load(); };
     $('#add').onclick = function () { form(null); };
     $('#imp').onclick = importForm;
+    if ($('#purge')) $('#purge').onclick = purgeForm;
     load();
   };
 
@@ -45,6 +46,40 @@
       U().api('customer.save', { id: c.id, code: U().$('#k_code', m).value, name: U().$('#k_name', m).value, type: U().$('#k_type', m).value, group_name: U().$('#k_grp', m).value, active: isNew ? true : U().$('#k_act', m).checked })
         .then(function () { m.remove(); U().toast('บันทึกแล้ว'); load(); }, function (e) { b.disabled = false; U().$('#kerr', m).textContent = e.message; });
     };
+  }
+
+  // ---------- ล้างข้อมูลปลายปี (ผู้ดูแลระบบ) ----------
+  function purgeForm() {
+    var esc = U().esc;
+    U().api('customer.list', { include_inactive: true }).then(function (all) {
+      var groups = {};
+      all.forEach(function (c) { var k = (c.type === 'teacher' ? 'ครู' : 'นักเรียน') + ' · ' + (c.group_name || 'ไม่ระบุชั้น/ฝ่าย'); (groups[k] = groups[k] || []).push(c.id); });
+      var keys = Object.keys(groups).sort();
+      var m = U().modal('<h2>ล้างข้อมูลปลายปี</h2><div class="warn">ใช้กับนักเรียนที่จบหรือย้ายออก ชื่อ รหัส ชั้น เบอร์โทร เหตุผล และหมายเหตุในพรีออเดอร์จะถูกลบถาวร ย้อนกลับไม่ได้ ส่วนยอดขายและบัญชียังอยู่ครบแต่ไม่ผูกกับตัวบุคคล ผู้ที่ยังมียอดค้างหรือพรีออเดอร์ที่ยังไม่จบจะถูกข้ามให้เคลียร์ก่อน</div>' +
+        (keys.length ? '<div class="fld"><label>เลือกกลุ่มที่จะล้าง</label>' + keys.map(function (k, i) { return '<label style="display:flex;gap:8px;align-items:center;color:inherit;font-size:15px"><input type="checkbox" style="width:auto" data-k="' + i + '"> ' + esc(k) + ' (' + groups[k].length + ' คน)</label>'; }).join('') + '</div>' : '<div class="muted">ไม่มีรายชื่อ</div>') +
+        '<div id="pre"></div><div class="fld"><label>พิมพ์คำว่า ล้างข้อมูล เพื่อยืนยัน</label><input id="cf" autocomplete="off"></div><div class="err" id="perr"></div>' +
+        '<div class="acts"><button class="btn line" id="cancel">ปิด</button><button class="btn line" id="chk">ตรวจสอบก่อน</button><button class="btn red" id="go" disabled>ล้างข้อมูล</button></div>');
+      var $ = function (s) { return U().$(s, m); };
+      function ids() { var out = []; m.querySelectorAll('input[data-k]:checked').forEach(function (b) { out = out.concat(groups[keys[b.dataset.k]]); }); return out; }
+      function sync() { $('#go').disabled = !(ids().length && $('#cf').value.trim() === 'ล้างข้อมูล' && m.dataset.checked === '1'); }
+      m.querySelectorAll('input[data-k]').forEach(function (b) { b.onchange = function () { m.dataset.checked = ''; $('#pre').innerHTML = ''; sync(); }; });
+      $('#cf').oninput = sync;
+      $('#cancel').onclick = function () { m.remove(); };
+      $('#chk').onclick = function () {
+        var sel = ids(); if (!sel.length) { $('#perr').textContent = 'ยังไม่ได้เลือกกลุ่ม'; return; } $('#perr').textContent = '';
+        U().api('customer.purge', { ids: sel }).then(function (r) {
+          m.dataset.checked = '1';
+          $('#pre').innerHTML = '<div class="card">จะล้าง <b>' + r.purge + '</b> คน' +
+            (r.skipped_balance.length ? '<div class="neg" style="margin-top:6px">ข้าม (ยังมียอดค้าง/เครดิต) ' + r.skipped_balance.length + ' คน: ' + esc(r.skipped_balance.slice(0, 10).map(function (x) { return x.name + ' ฿' + U().baht(x.balance); }).join(', ')) + (r.skipped_balance.length > 10 ? ' …' : '') + '</div>' : '') +
+            (r.skipped_open_preorder.length ? '<div class="neg" style="margin-top:6px">ข้าม (มีพรีออเดอร์ที่ยังไม่จบ) ' + r.skipped_open_preorder.length + ' คน: ' + esc(r.skipped_open_preorder.slice(0, 10).map(function (x) { return x.name; }).join(', ')) + '</div>' : '') + '</div>';
+          sync();
+        }, function (e) { $('#perr').textContent = e.message; });
+      };
+      $('#go').onclick = function () {
+        var b = this; b.disabled = true;
+        U().api('customer.purge', { ids: ids(), confirm: true }).then(function (r) { m.remove(); U().toast('ล้างข้อมูลแล้ว ' + r.purge + ' คน'); load(); }, function (e) { b.disabled = false; $('#perr').textContent = e.message; });
+      };
+    }, U().fail);
   }
 
   function importForm() {
