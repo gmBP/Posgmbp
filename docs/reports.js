@@ -106,7 +106,7 @@
   function drawReviewers() {
     var el = U().$('#rv'); if (!el) return;
     el.innerHTML = R.reviewers.map(function (r, i) {
-      return '<div class="row2"><div class="fld"><label>ช่องความเห็นที่ ' + (i + 1) + '</label><input data-rl="' + i + '" value="' + esc(r.label) + '"></div><div class="fld"><label>ชื่อ-สกุล</label><div class="bar" style="margin:0"><input class="grow" data-rn="' + i + '" value="' + esc(r.name) + '"><button class="btn line sm" data-rx="' + i + '">ลบ</button></div></div></div>';
+      return '<div class="row2 rv"><div class="fld"><label>ช่องความเห็นที่ ' + (i + 1) + '</label><input data-rl="' + i + '" value="' + esc(r.label) + '"></div><div class="fld"><label>ชื่อ-สกุล</label><div class="bar" style="margin:0;flex-wrap:nowrap"><input class="grow" style="min-width:0" data-rn="' + i + '" value="' + esc(r.name) + '"><button class="btn line sm" data-rx="' + i + '">ลบ</button></div></div></div>';
     }).join('');
     el.querySelectorAll('input[data-rl]').forEach(function (i) { i.oninput = function () { R.reviewers[i.dataset.rl].label = i.value; }; });
     el.querySelectorAll('input[data-rn]').forEach(function (i) { i.oninput = function () { R.reviewers[i.dataset.rn].name = i.value; }; });
