@@ -133,3 +133,11 @@ input[type=date]{-webkit-appearance:none;appearance:none;min-width:0;max-width:1
 input[type=date]::-webkit-date-and-time-value{text-align:left;min-height:1.2em}
 .bar input[type=date]{width:auto!important;flex:1 1 0}
 .row2>*,.fld{min-width:0}
+
+/* มือถือ: ช่องวันที่เต็มความกว้างทีละช่อง กันซ้อน/เกินบน Safari */
+@media (max-width:520px){
+  .row2:has(input[type=date]){grid-template-columns:1fr}
+  .bar input[type=date]{flex:1 1 100%!important;width:100%!important}
+  .bar:has(input[type=date]) > span{display:none}
+  input[type=date]{width:100%;max-width:100%;min-width:0!important;overflow:hidden;font-size:16px;line-height:1.2;padding:0 11px;-webkit-min-logical-width:0}
+}
