@@ -128,16 +128,6 @@ tr.click{cursor:pointer}
 .pad button .ico{width:26px;height:26px}
 .chk.blk{display:flex;align-items:flex-start;gap:10px;margin:8px 0;margin-right:0}.chk.blk input{width:auto;margin-top:4px}
 
-.row2>*,.fld{min-width:0}
-
-/* มือถือ: ช่องวันที่เต็มความกว้างทีละช่อง กันซ้อน/เกินบน Safari */
-@media (max-width:520px){
-  .row2:has(input[type=date]){grid-template-columns:1fr}
-  .bar input[type=date]{flex:1 1 100%!important;width:100%!important}
-  .bar:has(input[type=date]) > span{display:none}
-  input[type=date]{width:100%;max-width:100%;min-width:0!important;overflow:hidden;font-size:16px;line-height:1.2;padding:0 11px;-webkit-min-logical-width:0}
-}
-
 /* ช่องเลือก (checkbox/radio) ให้เป็นแถวตัวเลือกเรียบร้อย ไม่ยืดเต็มความกว้างเหมือนช่องกรอกข้อความ */
 input[type=checkbox],input[type=radio]{width:20px;height:20px;min-width:20px;padding:0;margin:0;flex:none;accent-color:var(--ink)}
 label:has(>input[type=checkbox]),label:has(>input[type=radio]){display:flex!important;align-items:center;gap:10px;box-sizing:border-box;padding:10px 12px;margin:0 0 0 0;border:1px solid var(--line2);border-radius:10px;background:#fff;cursor:pointer;line-height:1.35;font-size:15px;color:var(--ink)!important;word-break:normal;overflow-wrap:normal}
