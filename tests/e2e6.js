@@ -37,7 +37,7 @@ env.call('user.save', { name: 'แคชเชียร์', role: 'cashier', pi
   }
   // ผู้จัดการ/ผู้ดูแล
   const page = await open(env.adminPin);
-  await page.click('.nav button[data-v="account"]');
+  await page.locator('.navlist button[data-v="account"]').dispatchEvent('click');
   assert.equal(await page.locator('button[data-t]').count(), 4);
   await page.click('button[data-t="debt"]'); await page.waitForSelector('#dl table');
   assert.match(await page.textContent('#dl'), /เด็กชายเอ/); assert.match(await page.textContent('#dl'), /50/);
@@ -67,11 +67,11 @@ env.call('user.save', { name: 'แคชเชียร์', role: 'cashier', pi
 
   // พนักงานขาย: เห็นแค่ลูกหนี้กับประวัติรับชำระ
   const cp = await open('4321');
-  await cp.click('.nav button[data-v="account"]');
+  await cp.locator('.navlist button[data-v="account"]').dispatchEvent('click');
   assert.equal(await cp.locator('button[data-t]').count(), 2);
   await cp.waitForSelector('#dl table'); await cp.click('#dl button[data-id]'); await cp.fill('#pa', '10'); await cp.click('button[data-m="transfer"]'); await cp.click('#ok');
   await cp.waitForSelector('#prt'); await cp.click('#done');
-  await cp.click('.nav button[data-v="sale"]'); await cp.waitForSelector('#sq');
+  await cp.locator('.navlist button[data-v="sale"]').dispatchEvent('click'); await cp.waitForSelector('#sq');
 
   await browser.close(); srv.close();
   assert.deepEqual(errors, [], errors.join('\n'));

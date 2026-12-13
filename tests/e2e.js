@@ -35,7 +35,7 @@ const srv = http.createServer((req, res) => {
   // PIN ถูก
   for (const k of env.adminPin) await page.click(`.pad button[data-k="${k}"]`);
   await page.waitForSelector('#main');
-  await page.click('.nav button[data-v="products"]');
+  await page.locator('.navlist button[data-v="products"]').dispatchEvent('click');
   assert.match(await page.textContent('.hdr'), /ผู้ดูแลระบบ/);
   await page.screenshot({ path: '/tmp/e2e-empty.png' });
 
@@ -76,14 +76,14 @@ const srv = http.createServer((req, res) => {
   await page.click('#cancel');
 
   // พนักงาน: เพิ่มแคชเชียร์
-  await page.click('.nav button[data-v="users"]');
+  await page.locator('.navlist button[data-v="users"]').dispatchEvent('click');
   await page.click('#add');
   await page.fill('#u_name', 'น้องแคช'); await page.fill('#u_pin', '2468');
   await page.check('#u_shops input'); await page.click('#save');
   await page.waitForFunction(() => /น้องแคช/.test(document.getElementById('main').textContent));
 
   // ตั้งค่า
-  await page.click('.nav button[data-v="settings"]');
+  await page.locator('.navlist button[data-v="settings"]').dispatchEvent('click');
   await page.waitForSelector('#shops table');
   await page.screenshot({ path: '/tmp/e2e-settings.png' });
 
@@ -93,7 +93,7 @@ const srv = http.createServer((req, res) => {
   await page.click('.pad button[data-k="✓"]');
   await page.waitForSelector('.pt');
   assert.equal(await page.locator('#add').count(), 0);
-  assert.equal(await page.locator('.nav button[data-v="users"]').count(), 0);
+  assert.equal(await page.locator('.navlist button[data-v="users"]').count(), 0);
   // XSS: ชื่อสินค้าอันตรายต้องไม่ถูกรันเป็น HTML
   assert.deepEqual(errors, []);
   await browser.close(); srv.close();

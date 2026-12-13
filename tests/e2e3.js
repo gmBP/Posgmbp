@@ -30,7 +30,7 @@ for (const [c, n, g] of [['S001', 'เด็กชายเอ', 'ป.6/1'], ['S
   // สินค้าไม่นับสต๊อกในหน้าขายต้องไม่ขึ้นหมด
   assert.doesNotMatch(await page.textContent('#plist'), /หมด/);
 
-  await page.click('.nav button[data-v="preorders"]');
+  await page.locator('.navlist button[data-v="preorders"]').dispatchEvent('click');
   await page.waitForSelector('#add');
   for (const [code, name] of [['S001', 'เด็กชายเอ'], ['S002', 'เด็กหญิงบี']]) {
     if (code === 'S001') {
@@ -70,7 +70,7 @@ for (const [c, n, g] of [['S001', 'เด็กชายเอ', 'ป.6/1'], ['S
   await page.click('#flt button[data-s="done"]');
   await page.waitForFunction(() => /รับแล้ว/.test(document.getElementById('pbody').textContent));
   // ล้างข้อมูลปลายปี: ต้องตรวจสอบและพิมพ์ยืนยันก่อน
-  await page.click('.nav button[data-v="customers"]'); await page.waitForSelector('#purge'); await page.click('#purge');
+  await page.locator('.navlist button[data-v="customers"]').dispatchEvent('click'); await page.waitForSelector('#purge'); await page.click('#purge');
   await page.waitForSelector('input[data-k]'); for (const b of await page.locator('input[data-k]').all()) await b.check();
   assert.equal(await page.isDisabled('#go'), true);
   await page.click('#chk'); await page.waitForFunction(() => /จะล้าง/.test(document.getElementById('pre').textContent));

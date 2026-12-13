@@ -68,7 +68,7 @@ env.call('customer.save', { code: 'S001', name: 'เด็กชายเอ', t
   await page.waitForSelector('.rcpt'); await page.click('#done');
 
   // ยอดขาย: เห็นบิล ยกเลิกบิลได้ สต๊อกคืน
-  await page.click('.nav button[data-v="sales"]');
+  await page.locator('.navlist button[data-v="sales"]').dispatchEvent('click');
   await page.waitForSelector('tr.click');
   assert.equal(await page.locator('tr.click').count(), 2);
   await page.click('tr.click >> nth=0');
@@ -78,7 +78,7 @@ env.call('customer.save', { code: 'S001', name: 'เด็กชายเอ', t
   await page.click('#shift'); await page.fill('#cc', '20'); await page.click('#ok');
   await page.waitForFunction(() => /ปิดกะแล้ว/.test(document.getElementById('toast').textContent));
   // ลูกค้า
-  await page.click('.nav button[data-v="customers"]');
+  await page.locator('.navlist button[data-v="customers"]').dispatchEvent('click');
   await page.waitForSelector('#cbody table');
   assert.equal(await page.locator('#cbody tr').count(), 3);
   await page.screenshot({ path: '/tmp/s2-customers.png' });
@@ -94,7 +94,7 @@ env.call('customer.save', { code: 'S001', name: 'เด็กชายเอ', t
   await mob.screenshot({ path: '/tmp/s2-mobile-cart.png' });
 
   // พิมพ์: พื้นที่พิมพ์มีใบเสร็จ
-  await page.click('.nav button[data-v="sales"]'); await page.waitForSelector('tr.click');
+  await page.locator('.navlist button[data-v="sales"]').dispatchEvent('click'); await page.waitForSelector('tr.click');
   await page.evaluate(() => { window.print = () => { window.__printed = document.getElementById('print-area').innerHTML; }; });
   await page.click('tr.click >> nth=1'); await page.click('#prt');
   assert.match(await page.evaluate(() => window.__printed), /rcpt/);

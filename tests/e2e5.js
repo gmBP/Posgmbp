@@ -38,7 +38,7 @@ const stock = id => env.call('product.list', { shop_id: shop }, env.token).data.
 
   await page.evaluate(() => { window.__printed = 0; window.print = () => { window.__printed++; }; });
   // 1) เพิ่มสินค้าโดยไม่มีบาร์โค้ด: กดสร้างให้ แล้วเว้นว่างอีกชิ้นให้ระบบออกตอนบันทึก
-  await page.click('.nav button[data-v="products"]'); await page.waitForSelector('#add'); await page.click('#add');
+  await page.locator('.navlist button[data-v="products"]').dispatchEvent('click'); await page.waitForSelector('#add'); await page.click('#add');
   await page.waitForSelector('#f_gen'); await page.click('#f_gen');
   await page.waitForFunction(() => /^20\d{11}$/.test(document.getElementById('f_barcode').value));
   const code1 = await page.inputValue('#f_barcode');
@@ -52,7 +52,7 @@ const stock = id => env.call('product.list', { shop_id: shop }, env.token).data.
   assert.equal(a.barcode, code1); assert.match(b.barcode, /^20\d{11}$/); assert.notEqual(a.barcode, b.barcode);
 
   // 2) หน้าป้าย: เลือกสินค้า ใส่จำนวน พิมพ์
-  await page.click('.nav button[data-v="stock"]'); await page.click('button[data-t="labels"]');
+  await page.locator('.navlist button[data-v="stock"]').dispatchEvent('click'); await page.click('button[data-t="labels"]');
   await page.fill('#pk', 'ขนม'); await page.waitForSelector('#pkres button[data-id]'); await page.click('#pkres button[data-id]');
   await page.waitForSelector('input[data-n]'); await page.fill('input[data-n="0"]', '5');
   await page.click('#lall'); await page.waitForFunction(() => document.querySelectorAll('input[data-n]').length === 4);

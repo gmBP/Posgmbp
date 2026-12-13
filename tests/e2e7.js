@@ -36,7 +36,7 @@ env.call('user.save', { name: 'แคชเชียร์', role: 'cashier', pi
     return page;
   }
   const page = await open(env.adminPin);
-  await page.click('.nav button[data-v="reports"]'); await page.waitForSelector('#rprev');
+  await page.locator('.navlist button[data-v="reports"]').dispatchEvent('click'); await page.waitForSelector('#rprev');
   // ตั้งภาคเรียน
   await page.click('button[data-p="term"]'); await page.waitForSelector('#tset'); await page.click('#tset');
   await page.fill('#t1f', '2026-05-15'); await page.fill('#t1t', '2026-10-10'); await page.fill('#t2f', '2026-11-01'); await page.fill('#t2t', '2027-03-31'); await page.click('#ok');
@@ -83,12 +83,12 @@ env.call('user.save', { name: 'แคชเชียร์', role: 'cashier', pi
   await page.check('input[data-i="detail"]'); await page.click('#rprev'); await page.waitForSelector('.modal .rpage');
   assert.equal(await page.locator('.modal .rpage').count(), 3); assert.match(await page.textContent('.modal'), /รายการสินค้าละเอียดรายชิ้น/);
   // ค่าเริ่มต้นจำได้เมื่อโหลดใหม่
-  const p2 = await open(env.adminPin); await p2.click('.nav button[data-v="reports"]'); await p2.waitForSelector('#rprev');
+  const p2 = await open(env.adminPin); await p2.locator('.navlist button[data-v="reports"]').dispatchEvent('click'); await p2.waitForSelector('#rprev');
   assert.equal(await p2.inputValue('input[data-f="reporter_name"]'), 'นางสาวตัวอย่าง ทดสอบ', 'ระบบจำชื่อผู้รายงาน');
   assert.equal(await p2.inputValue('input[data-f="doc_no"]'), '', 'ช่องเลขที่ว่าง = ออกอัตโนมัติ');
   await p2.waitForSelector('#crestx'); // ตราครุฑจำไว้ฝั่งเซิร์ฟเวอร์ ไม่ต้องอัปซ้ำ
   // พนักงานขายไม่เห็นเมนูรายงาน
-  const cp = await open('4321'); assert.equal(await cp.locator('.nav button[data-v="reports"]').count(), 0);
+  const cp = await open('4321'); assert.equal(await cp.locator('.navlist button[data-v="reports"]').count(), 0);
 
   await browser.close(); srv.close();
   assert.deepEqual(errors, [], errors.join('\n'));

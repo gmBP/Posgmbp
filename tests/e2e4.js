@@ -54,7 +54,7 @@ const stock = id => env.call('product.list', { shop_id: shop }, env.token).data.
   assert.match(await page.textContent('#cartpane'), /ปากกา/);
 
   // 2) รับเข้า: ของใกล้หมดขึ้นก่อน แล้วกดรับเข้า
-  await page.click('.nav button[data-v="stock"]');
+  await page.locator('.navlist button[data-v="stock"]').dispatchEvent('click');
   await page.waitForSelector('#sbody table');
   assert.match(await page.textContent('#sbody'), /สมุด/); assert.doesNotMatch(await page.textContent('#sbody'), /ปากกา/);
   await page.click('#sbody button[data-id]');

@@ -12,7 +12,8 @@
     check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
     x: '<path d="M6 6l12 12M18 6L6 18"/>',
     back: '<path d="M21 5H9l-6 7 6 7h12z"/><path d="M13 9.5l5 5M18 9.5l-5 5"/>',
-    down: '<path d="M6 9.5l6 6 6-6"/>'
+    down: '<path d="M6 9.5l6 6 6-6"/>',
+    menu: '<path d="M4 7h16M4 12h16M4 17h16"/>'
   };
   function ico(n) { return '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">' + (ICONS[n] || '') + '</svg>'; }
   function esc(s) { return String(s === undefined || s === null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -98,11 +99,14 @@
       (S.shops.length > 1 ? '<select id="shopSel" aria-label="หน่วยงาน">' + S.shops.map(function (s) { return '<option value="' + esc(s.id) + '"' + (s.id === S.shopId ? ' selected' : '') + '>' + esc(s.name) + '</option>'; }).join('') + '</select>' :
         '<small>' + esc((S.shops[0] || {}).name || '') + '</small>') +
       '<button class="btn line sm" id="logout">ออก</button></div>' +
-      '<div class="nav">' + tabs.map(function (t) { return '<button data-v="' + t[0] + '" class="' + (S.view === t[0] ? 'on' : '') + '">' + t[1] + '</button>'; }).join('') + '</div><main id="main"></main>';
+      '<div class="nav" id="nav"><button class="navcur" id="navcur" aria-expanded="false" aria-controls="navlist">' + ico('menu') + '<span>' + esc((tabs.filter(function (t) { return t[0] === S.view; })[0] || ['', ''])[1]) + '</span>' + ico('down') + '</button><div class="navlist" id="navlist">' + tabs.map(function (t) { return '<button data-v="' + t[0] + '" class="' + (S.view === t[0] ? 'on' : '') + '">' + t[1] + '</button>'; }).join('') + '</div></div><div class="navback" id="navback"></div><main id="main"></main>';
     $('#logout').onclick = logout;
     var sel = $('#shopSel');
     if (sel) sel.onchange = function () { S.shopId = sel.value; loadShopData().then(render, fail); };
-    $app.querySelectorAll('.nav button').forEach(function (b) { b.onclick = function () { S.view = b.dataset.v; render(); }; });
+    $app.querySelectorAll('.navlist button').forEach(function (b) { b.onclick = function () { S.view = b.dataset.v; render(); }; });
+    function navToggle(open) { $('#nav').classList.toggle('open', open); $('#navcur').setAttribute('aria-expanded', open ? 'true' : 'false'); }
+    $('#navcur').onclick = function () { navToggle(!$('#nav').classList.contains('open')); };
+    $('#navback').onclick = function () { navToggle(false); };
     if (S.view === 'products') renderProducts();
     else if (S.view === 'users') renderUsers();
     else if (S.view === 'settings') renderSettings();

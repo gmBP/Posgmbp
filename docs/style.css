@@ -7,9 +7,9 @@ h1,h2,h3{margin:0}
 .hdr h1{font-size:17px;font-weight:600;flex:1;min-width:140px}
 .hdr small{color:#d6d3d1}
 .hdr select{background:#1f2937;color:#fff;border:1px solid #374151;border-radius:8px;padding:6px 8px;max-width:48vw}
-.nav{display:flex;gap:6px;padding:10px 14px;overflow-x:auto;background:#fff;border-bottom:1px solid var(--line)}
-.nav button{white-space:nowrap;border:1px solid var(--line2);background:#fff;border-radius:999px;padding:7px 14px;cursor:pointer}
-.nav button.on{background:var(--ink);color:var(--y);border-color:var(--ink)}
+.nav{gap:6px;padding:10px 14px;background:#fff;border-bottom:1px solid var(--line)}
+.navlist button{white-space:nowrap;border:1px solid var(--line2);background:#fff;border-radius:999px;padding:7px 14px;cursor:pointer}
+.navlist button.on{background:var(--ink);color:var(--y);border-color:var(--ink)}
 main{padding:14px;max-width:1100px;margin:0 auto}
 .btn{border:0;border-radius:10px;padding:10px 16px;font-weight:600;cursor:pointer;background:var(--y);color:var(--ink)}
 .btn.line{background:#fff;border:1px solid var(--line2)}
@@ -153,3 +153,28 @@ label:has(>input:focus-visible){outline:2px solid var(--y)}
 
 .btn{white-space:nowrap}
 @media (max-width:520px){.row2.rv{grid-template-columns:1fr}}
+
+/* เมนูหลัก: คอมเป็นแท็บเรียงแถว / มือถือย่อเป็นปุ่มแฮมเบอร์เกอร์ กดแล้วขยายเป็นรายการ */
+.navcur,.navback{display:none}
+.navlist{display:flex;gap:6px;overflow-x:auto;flex:1}
+.nav{display:flex}
+@media (max-width:700px){
+  .nav{display:block;position:sticky;top:0;z-index:30;padding:8px 14px}
+  .navcur{display:flex;align-items:center;gap:10px;width:100%;box-sizing:border-box;min-height:46px;padding:0 14px;border:1px solid var(--ink);border-radius:12px;background:var(--ink);color:var(--y);font:700 17px/1 inherit;font-family:inherit;cursor:pointer}
+  .navcur span{flex:1;text-align:left}
+  .navcur .ico{width:22px;height:22px}
+  .nav.open .navcur .ico:last-child{transform:rotate(180deg)}
+  .navlist{display:none;position:absolute;left:14px;right:14px;top:calc(100% - 2px);flex-direction:column;gap:0;overflow:hidden;background:#fff;border:1px solid var(--line2);border-radius:12px;box-shadow:0 12px 30px rgba(0,0,0,.25);max-height:82vh;overflow-y:auto}
+  .nav.open .navlist{display:flex}
+  .navlist button{border:0;border-bottom:1px solid var(--line);border-radius:0;text-align:left;padding:15px 16px;font-size:17px;background:#fff;width:100%}
+  .navlist button:last-child{border-bottom:0}
+  .navlist button.on{background:#FEF9C3;color:var(--ink);font-weight:700;box-shadow:inset 5px 0 0 var(--y)}
+  .navback{position:fixed;inset:0;z-index:25;background:rgba(17,24,39,.35)}
+  .nav.open + .navback{display:block}
+}
+
+/* รายการติ๊กเลือกในรายงาน: เรียงเป็นบรรทัดเดียวต่อรายการ ช่องติ๊กอยู่ชิดข้อความ */
+label:has(>input[data-i]){flex:1 1 100%!important}
+.bar:has(input[data-i]){flex-direction:column;align-items:stretch;gap:8px}
+label:has(>input[type=checkbox]),label:has(>input[type=radio]){justify-content:flex-start!important;text-align:left;width:auto}
+.bar:has(input[data-i]) label{width:100%}

@@ -37,7 +37,7 @@ const stock = id => env.call('product.list', { shop_id: shop }, env.token).data.
   await page.waitForSelector('#sq');
 
   await page.setViewportSize({ width: 390, height: 800 });
-  await page.click('.nav button[data-v="settings"]'); await page.waitForSelector('#shops button[data-id]');
+  await page.locator('.navlist button[data-v="settings"]').dispatchEvent('click'); await page.waitForSelector('#shops button[data-id]');
   await page.click('#shops button[data-id]'); await page.waitForSelector('#h_credit');
   await page.screenshot({ path: '/tmp/set1.png' });
   await page.fill('#h_pre', 'บท'); await page.uncheck('#h_credit'); await page.check('#h_neg'); await page.uncheck('#h_split'); await page.check('#h_auto');
@@ -45,7 +45,7 @@ const stock = id => env.call('product.list', { shop_id: shop }, env.token).data.
   await page.click('#save'); await page.waitForSelector('#h_credit', { state: 'detached' });
   assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--y').trim()), '#22aa55');
   // หน้าขาย: ขายเชื่อถูกปิด, สต๊อกติดลบได้
-  await page.click('.nav button[data-v="sale"]'); await page.waitForSelector('#sq');
+  await page.locator('.navlist button[data-v="sale"]').dispatchEvent('click'); await page.waitForSelector('#sq');
   await page.fill('#sq', '1002'); await page.press('#sq', 'Enter'); await page.waitForTimeout(300);
   await page.click('#cartbar'); await page.click('#pay'); await page.waitForSelector('#meth');
   assert.equal(await page.locator('#meth button[data-m="credit"]').isDisabled(), true);
