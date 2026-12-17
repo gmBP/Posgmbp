@@ -14,9 +14,10 @@ const srv = http.createServer((req, res) => {
   res.writeHead(200, { 'Content-Type': types[path.extname(f)] || 'text/plain' }); res.end(fs.readFileSync(f));
 });
 const shop = env.call('shop.list', {}, env.token).data[0].id;
-const pen = env.call('product.save', { shop_id: shop, barcode: '1001', name: 'ปากกา', cost: 6, price_student: 10, initial_stock: 100 }, env.token).data;
+const pen = env.call('product.save', { shop_id: shop, category_id: (env.call('category.save', { name: 'ของใช้' }, env.token).data).id, barcode: '1001', name: 'ปากกา', cost: 6, price_student: 10, initial_stock: 100 }, env.token).data;
 const stu = env.call('customer.save', { code: 'S001', name: 'เด็กชายเอ', type: 'student', group_name: 'ป.6/1' }, env.token).data;
-env.call('product.save', { shop_id: shop, barcode: '1002', name: 'สมุด', cost: 10, price_student: 20, initial_stock: 50 }, env.token);
+const cat = env.call('category.save', { name: 'เครื่องเขียน' }, env.token).data;
+env.call('product.save', { shop_id: shop, category_id: cat.id, barcode: '1002', name: 'สมุด', cost: 10, price_student: 20, initial_stock: 50 }, env.token);
 env.call('sale.create', { shop_id: shop, request_id: 'c1', method: 'credit', customer_id: stu.id, items: [{ product_id: pen.id, qty: 5 }] }, env.token);
 env.call('sale.create', { shop_id: shop, request_id: 'c2', method: 'cash', received: 100, items: [{ product_id: pen.id, qty: 10 }] }, env.token);
 env.call('user.save', { name: 'แคชเชียร์', role: 'cashier', pin: '4321', shop_ids: [shop] }, env.token);
@@ -53,7 +54,10 @@ env.call('user.save', { name: 'แคชเชียร์', role: 'cashier', pi
   // ดูตัวอย่าง: เห็นเลขถัดไปโดยไม่ใช้เลข
   const yy = String((n => n.getFullYear() + 543 - (n.getMonth() + 1 < 5 ? 1 : 0))(new Date())).slice(-2);
   // เลือกเฉพาะสินค้า: แสดงรายการทันที ปากกาอย่างเดียว
-  assert.match(await page.textContent('#pcount'), /ทุกรายการ/);
+  assert.equal(await page.locator('#plist').count(), 0, 'ยังไม่เลือกประเภท = ไม่แสดงรายการสินค้า');
+  await page.locator('label:has-text("เครื่องเขียน") input[data-c]').check();
+  assert.equal(await page.locator('#plist input[data-p]').count(), 1, 'แสดงเฉพาะสินค้าในประเภทที่เลือก');
+  await page.locator('label:has-text("ของใช้") input[data-c]').check();
   assert.equal(await page.locator('#plist input[data-p]').count(), 2);
   await page.fill('#pq', 'ปากกา'); assert.equal(await page.locator('#plist input[data-p]').count(), 1);
   await page.check('#plist input[data-p]'); await page.screenshot({ path: '/tmp/pick.png' });

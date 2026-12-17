@@ -139,6 +139,7 @@
     var cats = Object.keys(R.cats).filter(function (k) { return R.cats[k]; });
     var all = U().S.products.filter(function (p) { return !cats.length || cats.indexOf(p.category_id) >= 0; })
       .sort(function (a, b) { return a.name < b.name ? -1 : 1; });
+    if (!cats.length) { R.prods = {}; box.innerHTML = '<div class="muted">เลือกประเภทสินค้าก่อน แล้วรายการสินค้าในประเภทนั้นจะแสดงให้เลือกว่าจะรายงานอะไร (ไม่เลือกประเภท = รายงานทั้งหมด)</div>'; $('#pcount').textContent = ''; return; }
     var ids = {}; all.forEach(function (p) { ids[p.id] = true; });
     Object.keys(R.prods).forEach(function (k) { if (!ids[k]) delete R.prods[k]; });        // ตัดสินค้าของประเภทที่เลิกเลือกแล้ว
     var q = '';
@@ -146,7 +147,7 @@
       '<div class="bar" style="margin:0 0 8px"><button class="btn line sm" id="pall" type="button">เลือกที่แสดงทั้งหมด</button><button class="btn line sm" id="pnone" type="button">ล้างที่เลือก</button></div>' +
       '<div id="plist" class="plist"></div>';
     function shown() { return all.filter(function (p) { return !q || (p.name + ' ' + (p.barcode || '')).toLowerCase().indexOf(q) >= 0; }); }
-    function count() { $('#pcount').textContent = '— ' + prodSummary() + ' (ไม่เลือกเลย = ทั้งหมด)'; }
+    function count() { $('#pcount').textContent = '— ' + prodSummary() + ' (ไม่ติ๊กเลย = ทุกรายการในประเภทที่เลือก)'; }
     function draw() {
       var list = shown();
       $('#plist').innerHTML = list.length ? list.map(function (p) {
