@@ -52,13 +52,12 @@ env.call('user.save', { name: 'แคชเชียร์', role: 'cashier', pi
   await page.waitForSelector('#crestx');
   // ดูตัวอย่าง: เห็นเลขถัดไปโดยไม่ใช้เลข
   const yy = String((n => n.getFullYear() + 543 - (n.getMonth() + 1 < 5 ? 1 : 0))(new Date())).slice(-2);
-  // เลือกเฉพาะสินค้า: ปากกาอย่างเดียว
+  // เลือกเฉพาะสินค้า: แสดงรายการทันที ปากกาอย่างเดียว
   assert.match(await page.textContent('#pcount'), /ทุกรายการ/);
-  await page.click('#pick'); await page.waitForSelector('#plist input[data-p]');
   assert.equal(await page.locator('#plist input[data-p]').count(), 2);
   await page.fill('#pq', 'ปากกา'); assert.equal(await page.locator('#plist input[data-p]').count(), 1);
   await page.check('#plist input[data-p]'); await page.screenshot({ path: '/tmp/pick.png' });
-  await page.click('#ok'); assert.match(await page.textContent('#pcount'), /เลือกไว้ 1 รายการ/);
+  assert.match(await page.textContent('#pcount'), /เลือกไว้ 1 รายการ/);
   await page.click('#rprev'); await page.waitForSelector('.modal .rpage');
   let txt = await page.textContent('.modal');
   assert.match(txt, new RegExp('บท\\. 01/' + yy)); assert.equal(await page.locator('.modal .rpage img').count(), 1);
