@@ -174,3 +174,9 @@ label:has(>input[type=checkbox]),label:has(>input[type=radio]){justify-content:f
   .bar input[type=date]{flex:1 1 0;width:auto}
   .row2>*,.fld{min-width:0}
 }
+
+/* รายการเลือกสินค้าในรายงาน: เลื่อนดูในกรอบ ทีละบรรทัด */
+.plist{max-height:50vh;overflow-y:auto;border:1px solid var(--line2);border-radius:10px;margin-bottom:12px}
+.plist label:has(>input){border:0!important;border-bottom:1px solid var(--line)!important;border-radius:0!important;align-items:flex-start!important}
+.plist label:last-child{border-bottom:0!important}
+.plist input{margin-top:3px}

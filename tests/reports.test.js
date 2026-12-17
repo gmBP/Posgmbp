@@ -101,3 +101,17 @@ test('ตราครุฑ: อัปครั้งเดียว ทุก�
   const t = env.call('login', { pin: '4321' }).data.token;
   for (const a of ['report.issue', 'report.setSeq', 'report.crest']) assert.equal(env.call(a, { shop_id: shop, image: img, last: 1 }, t).error.code, 'FORBIDDEN', a);
 });
+
+test('รายงาน: เลือกเฉพาะสินค้าที่จะรายงานได้ (ไม่เลือก = ทั้งหมด, ผสมกับประเภทได้)', () => {
+  const { env, shop, pen, note, card, stationery, sell, data } = setup();
+  sell('cash', [{ product_id: pen.id, qty: 2 }, { product_id: note.id, qty: 1 }, { product_id: card.id, qty: 1 }]); // 20 + 30 + 50
+  assert.equal(data().data.totals.amount, 100);
+  assert.equal(data({ product_ids: [] }).data.totals.amount, 100, 'ว่าง = ทั้งหมด');
+  const one = data({ product_ids: [note.id] }).data;
+  assert.equal(one.totals.amount, 30); assert.deepEqual(one.rows.map(r => r.name), ['สมุด']);
+  assert.equal(one.stock_totals.items, 1); assert.equal(one.by_method.cash, 30);
+  assert.equal(data({ product_ids: [pen.id, card.id] }).data.totals.amount, 70);
+  assert.equal(data({ product_ids: [pen.id, note.id], category_ids: [stationery] }).data.totals.amount, 20, 'ต้องตรงทั้งประเภทและสินค้า');
+  assert.equal(data({ product_ids: ['prd_ไม่มีจริง'] }).data.totals.amount, 0);
+  assert.equal(data({ product_ids: Array(2001).fill('x') }).error.code, 'BAD_REQUEST');
+});

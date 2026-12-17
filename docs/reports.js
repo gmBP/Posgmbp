@@ -17,7 +17,7 @@
   function init() {
     var S = U().S, shop = S.shops.filter(function (s) { return s.id === S.shopId; })[0] || {};
     return {
-      shopId: S.shopId, period: 'month', year: acYear(), term: '1', from: today().slice(0, 8) + '01', to: today(), cats: {},
+      shopId: S.shopId, period: 'month', year: acYear(), term: '1', from: today().slice(0, 8) + '01', to: today(), cats: {}, prods: {},
       incl: { cover: true, tables: true, stock: true, detail: false },
       f: { doc_prefix: 'บท.', unit_line: ((S.settings.school_name || '') + ' ' + (shop.name || '')).trim(), doc_no: '', subject: 'รายงานสรุปผลการจำหน่ายสินค้าและสินค้าคงเหลือ',
         to_line: 'ผู้อำนวยการโรงเรียน' + (S.settings.school_name ? S.settings.school_name.replace(/^โรงเรียน/, '') : ''), reporter_name: '', approver_label: 'ความเห็นผู้อำนวยการ', approver_name: '',
@@ -68,6 +68,7 @@
         (hasTerm ? '' : '<div class="muted">ยังไม่ได้ตั้งวันเริ่ม-สิ้นสุดภาคเรียนของปี ' + R.year + (U().isAdmin() ? ' <button class="btn line sm" id="tset">ตั้งภาคเรียน</button>' : ' ให้ผู้ดูแลระบบตั้งที่เมนู "ข้อมูลโรงเรียน"') + '</div>') : '') +
       '<div class="row2"><div class="fld"><label>ตั้งแต่วันที่</label><input type="date" id="rf" value="' + R.from + '"></div><div class="fld"><label>ถึงวันที่</label><input type="date" id="rto" value="' + R.to + '"></div></div>' +
       '<div class="fld"><label>ประเภทสินค้า (ไม่เลือก = ทั้งหมด)</label><div class="bar">' + S.cats.filter(function (c) { return c.active; }).map(function (c) { return '<label class="chk"><input type="checkbox" data-c="' + esc(c.id) + '"' + (R.cats[c.id] ? ' checked' : '') + '> ' + esc(c.name) + '</label>'; }).join('') + '</div></div>' +
+      '<div class="fld"><label>สินค้าที่จะรายงาน</label><div class="bar" style="flex-wrap:nowrap"><span class="grow" id="pcount">' + prodSummary() + '</span><button class="btn line sm" id="pick" type="button">เลือกสินค้า</button></div></div>' +
       '<div class="muted" style="margin:10px 0 6px">2. ข้อความในหนังสือ</div>' + fld('unit_line', 'ส่วนราชการ') + '<div class="row2">' + fld('doc_prefix', 'อักษรนำเลขที่', 'เช่น บท.') + '<div class="fld"><label>เลขที่ล่าสุดที่ใช้แล้ว</label><div class="bar" style="margin:0;flex-wrap:nowrap"><input style="min-width:0" value="' + R.lastNo + '" disabled><button class="btn line sm" id="seqset">ตั้งเลข</button></div></div></div>' + fld('doc_no', 'ที่ (เลขที่หนังสือ)', 'เว้นว่าง = ออกเลขให้อัตโนมัติ ฉบับนี้จะเป็น ' + docNoLocal()) + fld('subject', 'เรื่อง') + fld('to_line', 'เรียน') +
       '<div class="muted" style="margin:10px 0 6px">3. สิ่งที่ใส่ในรายงาน</div><div class="bar">' + [['cover', 'ใบปะหน้า (บันทึกข้อความ)'], ['tables', 'ตารางสรุปจำนวนและยอดเงิน'], ['stock', 'สินค้าคงเหลือ'], ['detail', 'รายการสินค้าละเอียดรายชิ้น']].map(function (x) {
         return '<label class="chk"><input type="checkbox" data-i="' + x[0] + '"' + (R.incl[x[0]] ? ' checked' : '') + '> ' + x[1] + '</label>'; }).join('') + '</div>' +
@@ -86,7 +87,8 @@
     $('#rf').onchange = function (e) { R.from = e.target.value; R.period = 'custom'; };
     $('#rto').onchange = function (e) { R.to = e.target.value; R.period = 'custom'; };
     $('#main').querySelectorAll('input[data-f]').forEach(function (i) { i.oninput = function () { R.f[i.dataset.f] = i.value; }; });
-    $('#main').querySelectorAll('input[data-c]').forEach(function (i) { i.onchange = function () { R.cats[i.dataset.c] = i.checked; }; });
+    $('#main').querySelectorAll('input[data-c]').forEach(function (i) { i.onchange = function () { R.cats[i.dataset.c] = i.checked; $('#pcount').textContent = prodSummary(); }; });
+    $('#pick').onclick = pickProducts;
     $('#main').querySelectorAll('input[data-i]').forEach(function (i) { i.onchange = function () { R.incl[i.dataset.i] = i.checked; }; });
     drawReviewers();
     $('#radd').onclick = function () { if (R.reviewers.length < 6) { R.reviewers.push({ label: 'ความเห็น', name: '' }); drawReviewers(); } };
@@ -126,6 +128,38 @@
     };
   }
 
+  function selectedProds() { return Object.keys(R.prods).filter(function (k) { return R.prods[k]; }); }
+  function prodSummary() {
+    var n = selectedProds().length, c = Object.keys(R.cats).filter(function (k) { return R.cats[k]; }).length;
+    return n ? 'เลือกไว้ ' + n + ' รายการ' : (c ? 'ทุกรายการในประเภทที่เลือก' : 'ทุกรายการ');
+  }
+  /** เลือกเฉพาะสินค้าที่จะใส่ในรายงาน (ค้นหา/กรองตามประเภท/เลือกทั้งหมด/ล้าง) */
+  function pickProducts() {
+    var cats = Object.keys(R.cats).filter(function (k) { return R.cats[k]; });
+    var all = U().S.products.filter(function (p) { return !cats.length || cats.indexOf(p.category_id) >= 0; })
+      .sort(function (a, b) { return a.name < b.name ? -1 : 1; });
+    var sel = Object.assign({}, R.prods), q = '';
+    var m = U().modal('<h2>เลือกสินค้าที่จะรายงาน</h2><div class="muted">ไม่เลือกเลย = รายงานทุกรายการ' + (cats.length ? ' ในประเภทที่เลือก' : '') + '</div>' +
+      '<div class="bar" style="margin:10px 0"><input class="grow" id="pq" type="search" placeholder="ค้นหาชื่อหรือบาร์โค้ด" style="min-width:0"></div>' +
+      '<div class="bar" style="margin:0 0 8px"><button class="btn line sm" id="pall" type="button">เลือกที่แสดงทั้งหมด</button><button class="btn line sm" id="pnone" type="button">ล้างที่เลือก</button><span class="muted" id="pn"></span></div>' +
+      '<div id="plist" class="plist"></div><div class="acts"><button class="btn line" id="cancel">ยกเลิก</button><button class="btn" id="ok">ตกลง</button></div>');
+    function shown() { return all.filter(function (p) { return !q || (p.name + ' ' + p.barcode).toLowerCase().indexOf(q) >= 0; }); }
+    function draw() {
+      var list = shown(), n = Object.keys(sel).filter(function (k) { return sel[k]; }).length;
+      U().$('#pn', m).textContent = 'เลือกแล้ว ' + n + ' / ' + all.length;
+      U().$('#plist', m).innerHTML = list.length ? list.map(function (p) {
+        return '<label><input type="checkbox" data-p="' + U().esc(p.id) + '"' + (sel[p.id] ? ' checked' : '') + '><span>' + U().esc(p.name) + (p.active ? '' : ' <small class="muted">(เลิกขาย)</small>') + '<br><small class="muted">' + U().esc(p.barcode || '') + '</small></span></label>';
+      }).join('') : '<div class="muted" style="padding:12px">ไม่พบสินค้า</div>';
+      m.querySelectorAll('input[data-p]').forEach(function (i) { i.onchange = function () { sel[i.dataset.p] = i.checked; draw2(); }; });
+    }
+    function draw2() { var n = Object.keys(sel).filter(function (k) { return sel[k]; }).length; U().$('#pn', m).textContent = 'เลือกแล้ว ' + n + ' / ' + all.length; }
+    U().$('#pq', m).oninput = function () { q = this.value.trim().toLowerCase(); draw(); };
+    U().$('#pall', m).onclick = function () { shown().forEach(function (p) { sel[p.id] = true; }); draw(); };
+    U().$('#pnone', m).onclick = function () { sel = {}; draw(); };
+    U().$('#cancel', m).onclick = function () { m.remove(); };
+    U().$('#ok', m).onclick = function () { R.prods = sel; m.remove(); U().$('#pcount').textContent = prodSummary(); };
+    draw();
+  }
   function docNoLocal(n) {
     var yr = R.acYear || acYear(), p = R.f.doc_prefix;
     return (p ? p + ' ' : '') + ('0' + (n || R.lastNo + 1)).slice(-2) + '/' + String(yr).slice(-2);
@@ -164,7 +198,7 @@
     var d = {}; Object.keys(R.f).forEach(function (k) { if (k !== 'doc_no') d[k] = R.f[k]; }); d.reviewers = R.reviewers;
     return U().api('report.defaults', { shop_id: R.shopId, defaults: d });
   }
-  function signature(ids) { return JSON.stringify([R.from, R.to, ids, R.incl, R.f, R.reviewers]); }
+  function signature(ids) { return JSON.stringify([R.from, R.to, ids, Object.keys(R.prods).filter(function (k) { return R.prods[k]; }).sort(), R.incl, R.f, R.reviewers]); }
 
   /** ดูตัวอย่าง: แสดงเลขถัดไปโดยไม่ใช้เลข / พิมพ์จริง: ออกเลขอัตโนมัติ (ถ้าไม่ได้พิมพ์เลขเอง) แล้วใช้เลขเดิมซ้ำถ้าพิมพ์ฉบับเดิมอีกครั้ง */
   function run(forPrint, cb) {
@@ -179,7 +213,7 @@
       return U().api('report.issue', { shop_id: R.shopId }).then(function (r) { R.issued = { sig: sig, no: r.doc_no }; R.lastNo = r.n; U().toast('ออกเลขที่ ' + r.doc_no); return r.doc_no; });
     }).then(function (no) {
       R.docNo = no;
-      return U().api('report.data', { shop_id: R.shopId, from: R.from, to: R.to, category_ids: ids });
+      return U().api('report.data', { shop_id: R.shopId, from: R.from, to: R.to, category_ids: ids, product_ids: Object.keys(R.prods).filter(function (k) { return R.prods[k]; }) });
     }).then(function (d) { cb(build(d)); }, U().fail);
   }
 

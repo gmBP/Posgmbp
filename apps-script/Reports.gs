@@ -105,7 +105,7 @@ function reportDefaultsSave_(user, d) {
 }
 
 /**
- * d = { shop_id, from, to, category_ids? }
+ * d = { shop_id, from, to, category_ids?, product_ids? }  (เลือกทั้งสองอย่าง = ต้องตรงทั้งคู่ ไม่เลือก = ทั้งหมด)
  * ขาย: นับเฉพาะบิลที่ไม่ยกเลิก คงเหลือ: ยอดตามประวัติเคลื่อนไหวถึงสิ้นวันที่ to มูลค่าตามราคาขาย (นักเรียน)
  */
 function reportData_(user, d) {
@@ -116,10 +116,16 @@ function reportData_(user, d) {
   readAll_('Categories').forEach(function (c) { catName[c.id] = c.name; });
   var want = null;
   if (d.category_ids && d.category_ids.length) { want = {}; d.category_ids.forEach(function (id) { want[id] = true; }); }
+  var wantP = null;
+  if (d.product_ids && d.product_ids.length) {
+    if (d.product_ids.length > 2000) throw ApiError_('BAD_REQUEST', 'เลือกสินค้ามากเกินไป');
+    wantP = {}; d.product_ids.forEach(function (id) { wantP[String(id)] = true; });
+  }
   var prods = {};
   readAll_('Products').forEach(function (p) {
     if (p.shop_id !== d.shop_id) return;
     if (want && !want[p.category_id]) return;
+    if (wantP && !wantP[p.id]) return;
     prods[p.id] = p;
   });
   function cat_(p) { return catName[p.category_id] || 'ไม่ระบุหมวด'; }
